@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
+import AuthProvider from "@/components/AuthProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,14 +30,16 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-zinc-50 text-zinc-900">
-        <Navbar />
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
-          {children}
-        </main>
-        <footer className="border-t border-zinc-200 bg-white py-4 text-center text-xs text-zinc-500">
-          Saaf Karachi — Clean Streets. Cool Neighborhoods. Circular Waste Economy.
-        </footer>
+      <body className="sk-app min-h-full flex flex-col">
+        <AuthProvider>
+          <Navbar />
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+            {children}
+          </main>
+          <footer className="border-t border-[var(--sk-border)] bg-[var(--sk-surface)] py-4 text-center text-xs text-[var(--sk-text-secondary)]">
+            Saaf Karachi — Clean Streets. Cool Neighborhoods. Circular Waste Economy.
+          </footer>
+        </AuthProvider>
       </body>
     </html>
   );

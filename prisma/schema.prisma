@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CITIZEN
+  VOLUNTEER
+  DRIVER
+  ADMIN
+  INVESTOR
+}
+
+model User {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  passwordHash String?
+  role         UserRole     @default(CITIZEN)
+  district     String       @default("South")
+  points       Int          @default(0)
+  createdAt    DateTime     @default(now())
+  reports      PileReport[] @relation("Reporter")
+  claimedPiles PileReport[] @relation("Volunteer")
+}
+
+model PileReport {
+  id               String   @id @default(cuid())
+  title            String
+  description      String?
+  district         String
+  lat              Float
+  lng              Float
+  photoUrl         String
+  afterPhotoUrl    String?
+  status           String   @default("open") // open | claimed | cleaned
+  aiSummary        String?
+  aiRecyclables    Json?
+  estimatedValuePkr Int?
+  reportedAt       DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  reporterId  String?
+  reporter    User?   @relation("Reporter", fields: [reporterId], references: [id])
+  claimedById String?
+  claimedBy   User?   @relation("Volunteer", fields: [claimedById], references: [id])
+  claimedName String?
+}
+
+model HeatPoint {
+  id        String   @id @default(cuid())
+  name      String
+  type      String   // water | shade
+  district  String
+  lat       Float
+  lng       Float
+  address   String
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Truck {
+  id                String   @id @default(cuid())
+  plateNumber       String   @unique
+  driverName        String
+  district          String
+  routeId           String
+  currentLat        Float
+  currentLng        Float
+  status            String   @default("active") // active | idle | at_hub
+  missedAlertsCount Int      @default(0)
+  updatedAt         DateTime @updatedAt
+}
+
+model GarbageBox {
+  id                   String   @id @default(cuid())
+  code                 String   @unique
+  label                String
+  district             String
+  routeId              String
+  lat                  Float
+  lng                  Float
+  geofenceRadiusMeters Int      @default(80)
+  fillPercent          Int      @default(50)
+  status               String   @default("pending") // pending | collected | skipped | missed
+  skipReason           String?
+  lastUpdatedAt        DateTime @default(now())
+}
+
+model MissedBoxAlert {
+  id           String   @id @default(cuid())
+  truckId      String
+  boxId        String
+  boxCode      String
+  district     String
+  message      String
+  acknowledged Boolean  @default(false)
+  triggeredAt  DateTime @default(now())
+}
+
+model HubBatch {
+  id                       String   @id @default(cuid())
+  truckId                  String
+  district                 String
+  incomingTons             Float
+  aiSummary                String
+  scenarios                Json
+  totalProjectedRevenuePkr Int
+  arrivedAt                DateTime @default(now())
+}
+
+model OfftakeContract {
+  id                   String   @id @default(cuid())
+  buyerCompany         String
+  investorCompany      String
+  material             String
+  contractedTons       Float
+  ratePerTonPkr        Int
+  grossAmountPkr       Int
+  platformFeePercent   Float
+  platformFeePkr       Int
+  investorNetProfitPkr Int
+  status               String   @default("active") // active | settled | pending
+  createdAt            DateTime @default(now())
+}
