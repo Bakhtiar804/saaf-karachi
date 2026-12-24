@@ -1,0 +1,430 @@
+/*
+ * SAAF KARACHI — DESIGN THEME
+ * File: theme.css
+ *
+ * PURPOSE
+ * This file is the single source of truth for the project's visual theme.
+ * It contains design tokens and reusable component conventions only.
+ *
+ * AI / DEVELOPER HANDOFF
+ * - Read this file before creating or changing UI.
+ * - Treat the tokens below as the source of truth; do not invent competing colors.
+ * - Prefer these variables over hard-coded color values.
+ * - Keep the visual hierarchy calm, clean, accessible, and consistent.
+ * - Do not make every card or button a different color.
+ * - Use semantic status colors only for their intended meaning.
+ * - Preserve the existing product behavior and layout unless the task asks otherwise.
+ * - If a needed token is missing, add it here first and use it consistently.
+ *
+ * DESIGN DIRECTION
+ * Premium, civic-minded, welcoming, clean, human-designed, and mobile-first.
+ * Visual identity: deep greens + soft mint + warm ivory, with restrained amber
+ * and sky-blue accents for heat-safety and water/cooling information.
+ *
+ * COLOR USAGE BALANCE (GUIDELINE)
+ * 60% warm ivory / white surfaces
+ * 25% green / deep forest brand elements and typography
+ * 10% mint supporting surfaces and active states
+ *  5% semantic and special accents (amber, blue, red)
+ */
+
+/* --------------------------------------------------------------------------
+   1. CORE DESIGN TOKENS
+   -------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light;
+
+  /* Brand */
+  --sk-primary: #087C55;
+  --sk-primary-hover: #066746;
+  --sk-primary-active: #05563C;
+  --sk-secondary: #0B9468;
+  --sk-forest: #173F30;
+
+  /* Page and surfaces */
+  --sk-background: #F7F8F1;
+  --sk-surface: #FFFFFF;
+  --sk-surface-muted: #F1F5EF;
+  --sk-mint: #E9F4EB;
+  --sk-mint-light: #F1F8F1;
+
+  /* Typography */
+  --sk-text: #173F30;
+  --sk-text-secondary: #78877D;
+  --sk-text-muted: #9AA69D;
+  --sk-text-on-primary: #FFFFFF;
+  --sk-text-on-dark: #FFFFFF;
+
+  /* Borders and focus */
+  --sk-border: #E7EDE6;
+  --sk-border-hover: #B8D8C0;
+  --sk-focus-ring: rgba(8, 124, 85, 0.16);
+
+  /* Semantic states */
+  --sk-success: #27814E;
+  --sk-success-bg: #E5F3E7;
+  --sk-warning: #B7791F;
+  --sk-warning-bg: #FFF2D8;
+  --sk-danger: #D65353;
+  --sk-danger-hover: #B83E3E;
+  --sk-danger-bg: #FCEAEA;
+  --sk-info: #347C9B;
+  --sk-info-bg: #E2F1F8;
+
+  /* Special section accents */
+  --sk-amber: #F2B94B;
+  --sk-sky: #83CBEA;
+
+  /* Shadows */
+  --sk-shadow-sm: 0 4px 12px rgba(23, 63, 48, 0.04);
+  --sk-shadow-md: 0 8px 24px rgba(23, 63, 48, 0.07);
+  --sk-shadow-lg: 0 16px 40px rgba(23, 63, 48, 0.10);
+
+  /* Corners */
+  --sk-radius-sm: 10px;
+  --sk-radius-md: 14px;
+  --sk-radius-lg: 18px;
+  --sk-radius-xl: 24px;
+  --sk-radius-pill: 999px;
+
+  /* Spacing scale (8px rhythm) */
+  --sk-space-1: 4px;
+  --sk-space-2: 8px;
+  --sk-space-3: 12px;
+  --sk-space-4: 16px;
+  --sk-space-5: 20px;
+  --sk-space-6: 24px;
+  --sk-space-8: 32px;
+  --sk-space-10: 40px;
+  --sk-space-12: 48px;
+
+  /* Motion */
+  --sk-motion-fast: 140ms ease;
+  --sk-motion-base: 200ms ease;
+  --sk-motion-smooth: 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Component tokens: buttons */
+  --sk-btn-primary-bg: var(--sk-primary);
+  --sk-btn-primary-hover: var(--sk-primary-hover);
+  --sk-btn-primary-text: #FFFFFF;
+  --sk-btn-secondary-bg: var(--sk-mint);
+  --sk-btn-secondary-hover: #DDEDE1;
+  --sk-btn-secondary-text: var(--sk-primary);
+  --sk-btn-outline-bg: #FFFFFF;
+  --sk-btn-outline-hover: var(--sk-mint-light);
+  --sk-btn-outline-border: var(--sk-primary);
+  --sk-btn-outline-text: var(--sk-primary);
+  --sk-btn-danger-bg: var(--sk-danger);
+  --sk-btn-danger-hover: var(--sk-danger-hover);
+  --sk-btn-danger-text: #FFFFFF;
+
+  /* Component tokens: cards */
+  --sk-card-bg: var(--sk-surface);
+  --sk-card-text: var(--sk-text);
+  --sk-card-border: var(--sk-border);
+  --sk-card-border-hover: var(--sk-border-hover);
+  --sk-card-radius: var(--sk-radius-lg);
+  --sk-card-shadow: var(--sk-shadow-sm);
+  --sk-card-shadow-hover: var(--sk-shadow-md);
+
+  /* Component tokens: form fields */
+  --sk-input-bg: var(--sk-surface);
+  --sk-input-text: var(--sk-text);
+  --sk-input-placeholder: var(--sk-text-muted);
+  --sk-input-border: var(--sk-border);
+  --sk-input-border-focus: var(--sk-primary);
+  --sk-input-disabled-bg: var(--sk-surface-muted);
+  --sk-input-error-border: var(--sk-danger);
+
+  /* Component tokens: navigation */
+  --sk-sidebar-bg: var(--sk-surface);
+  --sk-nav-text: var(--sk-text-secondary);
+  --sk-nav-icon: var(--sk-text-secondary);
+  --sk-nav-hover-bg: var(--sk-mint-light);
+  --sk-nav-active-bg: var(--sk-mint);
+  --sk-nav-active-text: var(--sk-primary);
+  --sk-nav-active-icon: var(--sk-primary);
+}
+
+/* --------------------------------------------------------------------------
+   2. GLOBAL BASE STYLES
+   -------------------------------------------------------------------------- */
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--sk-background);
+  color: var(--sk-text);
+}
+
+/* Use this class on the main application shell if needed. */
+.sk-app {
+  min-height: 100vh;
+  background: var(--sk-background);
+  color: var(--sk-text);
+}
+
+/* --------------------------------------------------------------------------
+   3. BUTTON CONVENTIONS
+   Apply these classes directly or map the tokens into your component system.
+   -------------------------------------------------------------------------- */
+
+.sk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sk-space-2);
+  min-height: 42px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--sk-radius-md);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--sk-motion-base),
+    color var(--sk-motion-base),
+    border-color var(--sk-motion-base),
+    box-shadow var(--sk-motion-base),
+    transform var(--sk-motion-base);
+}
+
+.sk-btn:hover {
+  transform: translateY(-1px);
+}
+
+.sk-btn:focus-visible {
+  outline: 3px solid var(--sk-focus-ring);
+  outline-offset: 2px;
+}
+
+.sk-btn:disabled,
+.sk-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.sk-btn--primary {
+  background: var(--sk-btn-primary-bg);
+  color: var(--sk-btn-primary-text);
+}
+
+.sk-btn--primary:hover {
+  background: var(--sk-btn-primary-hover);
+}
+
+.sk-btn--secondary {
+  background: var(--sk-btn-secondary-bg);
+  color: var(--sk-btn-secondary-text);
+}
+
+.sk-btn--secondary:hover {
+  background: var(--sk-btn-secondary-hover);
+}
+
+.sk-btn--outline {
+  background: var(--sk-btn-outline-bg);
+  border-color: var(--sk-btn-outline-border);
+  color: var(--sk-btn-outline-text);
+}
+
+.sk-btn--outline:hover {
+  background: var(--sk-btn-outline-hover);
+}
+
+.sk-btn--danger {
+  background: var(--sk-btn-danger-bg);
+  color: var(--sk-btn-danger-text);
+}
+
+.sk-btn--danger:hover {
+  background: var(--sk-btn-danger-hover);
+}
+
+/* --------------------------------------------------------------------------
+   4. CARD CONVENTIONS
+   -------------------------------------------------------------------------- */
+
+.sk-card {
+  background: var(--sk-card-bg);
+  color: var(--sk-card-text);
+  border: 1px solid var(--sk-card-border);
+  border-radius: var(--sk-card-radius);
+  box-shadow: var(--sk-card-shadow);
+  transition:
+    border-color var(--sk-motion-base),
+    box-shadow var(--sk-motion-base),
+    transform var(--sk-motion-base);
+}
+
+.sk-card--interactive:hover {
+  border-color: var(--sk-card-border-hover);
+  box-shadow: var(--sk-card-shadow-hover);
+  transform: translateY(-3px);
+}
+
+.sk-card--mint {
+  background: var(--sk-mint);
+  border-color: transparent;
+}
+
+.sk-card--dark {
+  background: var(--sk-forest);
+  color: var(--sk-text-on-dark);
+  border-color: transparent;
+}
+
+/* --------------------------------------------------------------------------
+   5. FORM FIELD CONVENTIONS
+   -------------------------------------------------------------------------- */
+
+.sk-field {
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 14px;
+  background: var(--sk-input-bg);
+  color: var(--sk-input-text);
+  border: 1px solid var(--sk-input-border);
+  border-radius: var(--sk-radius-md);
+  font: inherit;
+  transition:
+    border-color var(--sk-motion-base),
+    box-shadow var(--sk-motion-base);
+}
+
+.sk-field::placeholder {
+  color: var(--sk-input-placeholder);
+}
+
+.sk-field:focus {
+  outline: none;
+  border-color: var(--sk-input-border-focus);
+  box-shadow: 0 0 0 3px var(--sk-focus-ring);
+}
+
+.sk-field:disabled {
+  background: var(--sk-input-disabled-bg);
+  cursor: not-allowed;
+}
+
+.sk-field[aria-invalid="true"] {
+  border-color: var(--sk-input-error-border);
+}
+
+/* --------------------------------------------------------------------------
+   6. STATUS BADGES
+   -------------------------------------------------------------------------- */
+
+.sk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--sk-radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.sk-badge--success {
+  background: var(--sk-success-bg);
+  color: var(--sk-success);
+}
+
+.sk-badge--warning {
+  background: var(--sk-warning-bg);
+  color: var(--sk-warning);
+}
+
+.sk-badge--danger {
+  background: var(--sk-danger-bg);
+  color: var(--sk-danger);
+}
+
+.sk-badge--info {
+  background: var(--sk-info-bg);
+  color: var(--sk-info);
+}
+
+.sk-badge--new {
+  background: var(--sk-mint);
+  color: var(--sk-primary);
+}
+
+/* --------------------------------------------------------------------------
+   7. SIDEBAR / NAVIGATION CONVENTIONS
+   -------------------------------------------------------------------------- */
+
+.sk-sidebar {
+  background: var(--sk-sidebar-bg);
+  border-color: var(--sk-border);
+}
+
+.sk-nav-item {
+  color: var(--sk-nav-text);
+  border-radius: var(--sk-radius-md);
+  transition:
+    background-color var(--sk-motion-base),
+    color var(--sk-motion-base);
+}
+
+.sk-nav-item:hover {
+  background: var(--sk-nav-hover-bg);
+}
+
+.sk-nav-item[aria-current="page"],
+.sk-nav-item.is-active {
+  background: var(--sk-nav-active-bg);
+  color: var(--sk-nav-active-text);
+}
+
+/* --------------------------------------------------------------------------
+   8. SPECIAL PROJECT AREAS
+   Use accents sparingly and consistently.
+   -------------------------------------------------------------------------- */
+
+.sk-section--heat {
+  --sk-section-accent: var(--sk-amber);
+}
+
+.sk-section--water {
+  --sk-section-accent: var(--sk-sky);
+}
+
+.sk-section--environment {
+  --sk-section-accent: var(--sk-primary);
+}
+
+/* --------------------------------------------------------------------------
+   9. IMPLEMENTATION RULES FOR DEVELOPERS / AI
+   --------------------------------------------------------------------------
+   1. Use --sk-* tokens instead of hard-coded colors in new UI.
+   2. Main page background is ivory; standard cards are white.
+   3. Primary actions use solid primary green with white text.
+   4. Secondary actions use mint background with green text.
+   5. Outline actions use white background, green border and green text.
+   6. Reserve red for destructive actions and error states.
+   7. Use amber for heat / warning information, not general decoration.
+   8. Use sky blue for water / cooling / informational content.
+   9. Keep shadows soft, borders subtle, and corner radii consistent.
+  10. Use hover motion subtly; respect reduced-motion preferences.
+  11. Maintain readable contrast and visible keyboard focus states.
+  12. Do not introduce a second competing design system.
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
