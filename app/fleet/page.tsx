@@ -1,69 +1,496 @@
-import { MOCK_BOXES, MOCK_TRUCKS } from "@/lib/mockData";
+"use client";
 
-/**
- * OWNER: Person 2 (feat/fleet-tracking)
- * Feature: District-wise Live Truck Tracking, Pinned Garbage Boxes & Missed-Box Escalations
- */
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import KarachiFleetMap from "@/components/fleet/KarachiFleetMap";
+import { DistrictRoute } from "@/components/fleet/fleetData";
+import {
+  GarbageBox,
+  KARACHI_DISTRICTS,
+  KarachiDistrict,
+  MissedBoxAlert,
+  Truck,
+} from "@/lib/types";
+
 export default function FleetCommandPage() {
+  const [selectedDistrict, setSelectedDistrict] = useState<string>("All");
+  const [trucks, setTrucks] = useState<Truck[]>([]);
+  const [boxes, setBoxes] = useState<GarbageBox[]>([]);
+  const [alerts, setAlerts] = useState<MissedBoxAlert[]>([]);
+  const [routes, setRoutes] = useState<DistrictRoute[]>([]);
+  const [selectedBox, setSelectedBox] = useState<GarbageBox | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Pin New Box Modal / Inline Form State
+  const [showAddBox, setShowAddBox] = useState(false);
+  const [newCode, setNewCode] = useState("");
+  const [newLabel, setNewLabel] = useState("");
+  const [newDistrict, setNewDistrict] = useState<KarachiDistrict>("South");
+  const [newRadius, setNewRadius] = useState(80);
+  const [submittingBox, setSubmittingBox] = useState(false);
+
+  const fetchFleetData = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `/api/fleet/route?district=${encodeURIComponent(selectedDistrict)}`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      setTrucks(data.trucks || []);
+      setBoxes(data.boxes || []);
+      setAlerts(data.alerts || []);
+      setRoutes(data.routes || []);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedDistrict]);
+
+  useEffect(() => {
+    fetchFleetData();
+    const interval = setInterval(fetchFleetData, 4000);
+    return () => clearInterval(interval);
+  }, [fetchFleetData]);
+
+  async function handleAcknowledgeAlert(alertId: string) {
+    await fetch("/api/fleet/box-event", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ alertId }),
+    });
+    fetchFleetData();
+  }
+
+  async function handlePinNewBox(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newCode.trim() || !newLabel.trim()) return;
+    setSubmittingBox(true);
+    try {
+      const res = await fetch("/api/fleet/boxes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: newCode,
+          label: newLabel,
+          district: newDistrict,
+          geofenceRadiusMeters: newRadius,
+        }),
+      });
+      if (res.ok) {
+        setNewCode("");
+        setNewLabel("");
+        setShowAddBox(false);
+        await fetchFleetData();
+      }
+    } finally {
+      setSubmittingBox(false);
+    }
+  }
+
+  const activeAlerts = alerts.filter((a) => !a.acknowledged);
+  const collectedCount = boxes.filter((b) => b.status === "collected").length;
+  const routeCompletion =
+    boxes.length > 0 ? Math.round((collectedCount / boxes.length) * 100) : 0;
+
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-blue-200 bg-blue-50 p-6">
-        <span className="inline-block rounded-full bg-blue-600 px-3 py-1 text-xs font-semibold text-white">
-          Person 2 • Fleet Command
-        </span>
-        <h1 className="mt-3 text-2xl font-bold text-zinc-900">
-          District Fleet &amp; Garbage Box Tracking
-        </h1>
-        <p className="mt-1 text-sm text-zinc-600">
-          Monitor every district truck, pinned garbage box status, and live
-          geofence missed-box alerts.
-        </p>
-      </div>
+      {/* Header Banner */}
+      <section className="sk-card sk-card--mint p-6">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <span className="sk-badge sk-badge--new">
+              District Command • Live Fleet OS
+            </span>
+            <h1
+              className="mt-2 text-2xl font-bold tracking-tight"
+              style={{ color: "var(--sk-forest)" }}
+            >
+              Karachi District Fleet &amp; Garbage Box Command
+            </h1>
+            <p
+              className="mt-1 text-sm"
+              style={{ color: "var(--sk-text-secondary)" }}
+            >
+              Track every garbage truck by district, monitor pinned garbage
+              boxes, and receive instant geofence missed-box alerts.
+            </p>
+          </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-zinc-200 bg-white p-5">
-          <h2 className="font-semibold text-zinc-900">
-            Active Trucks ({MOCK_TRUCKS.length})
-          </h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {MOCK_TRUCKS.map((t) => (
-              <li
-                key={t.id}
-                className="flex items-center justify-between rounded-lg bg-zinc-50 px-3 py-2"
-              >
-                <span>
-                  <strong>{t.plateNumber}</strong> • {t.driverName} (
-                  {t.district})
-                </span>
-                <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800">
-                  {t.status}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddBox((prev) => !prev)}
+              className="sk-btn sk-btn--outline text-sm"
+            >
+              {showAddBox ? "Close Box Form" : "+ Pin Garbage Box"}
+            </button>
+            <Link href="/driver" className="sk-btn sk-btn--primary text-sm">
+              Open Driver Portal
+            </Link>
+          </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-5">
-          <h2 className="font-semibold text-zinc-900">
-            Pinned Garbage Boxes ({MOCK_BOXES.length})
-          </h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {MOCK_BOXES.map((b) => (
-              <li
-                key={b.id}
-                className="flex items-center justify-between rounded-lg bg-zinc-50 px-3 py-2"
+        {/* District Filter Pills */}
+        <div className="mt-5 flex flex-wrap gap-2">
+          {["All", ...KARACHI_DISTRICTS].map((dist) => {
+            const active = selectedDistrict === dist;
+            return (
+              <button
+                key={dist}
+                type="button"
+                onClick={() => setSelectedDistrict(dist)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  active ? "sk-btn--primary" : "bg-white text-zinc-700"
+                }`}
+                style={
+                  active
+                    ? undefined
+                    : {
+                        border: "1px solid var(--sk-border)",
+                        color: "var(--sk-text)",
+                      }
+                }
               >
-                <span>
-                  <strong>{b.code}</strong> — {b.label}
-                </span>
-                <span className="rounded bg-zinc-200 px-2 py-0.5 text-xs font-medium">
-                  {b.status}
-                </span>
-              </li>
+                {dist === "All" ? "All 7 Districts" : `District ${dist}`}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Pin New Garbage Box Form */}
+      {showAddBox && (
+        <form onSubmit={handlePinNewBox} className="sk-card p-5">
+          <h2 className="text-base font-semibold" style={{ color: "var(--sk-forest)" }}>
+            Pin New Garbage Box to District Route
+          </h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Box Code</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. KHI-S-105"
+                value={newCode}
+                onChange={(e) => setNewCode(e.target.value)}
+                className="sk-field text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-medium">
+                Location Label
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Clifton Block 5 Main Boulevard"
+                value={newLabel}
+                onChange={(e) => setNewLabel(e.target.value)}
+                className="sk-field text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">District</label>
+              <select
+                value={newDistrict}
+                onChange={(e) => setNewDistrict(e.target.value as KarachiDistrict)}
+                className="sk-field text-sm"
+              >
+                {KARACHI_DISTRICTS.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs">
+              <label className="font-medium">Geofence Radius (m):</label>
+              <input
+                type="number"
+                min={30}
+                max={200}
+                value={newRadius}
+                onChange={(e) => setNewRadius(Number(e.target.value))}
+                className="sk-field w-24 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={submittingBox}
+              className="sk-btn sk-btn--primary text-sm"
+            >
+              {submittingBox ? "Pinning..." : "Save Pinned Box"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* KPI Summary Row */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="sk-card p-4">
+          <p className="text-xs font-medium" style={{ color: "var(--sk-text-secondary)" }}>
+            Active District Trucks
+          </p>
+          <p className="mt-1 text-2xl font-bold" style={{ color: "var(--sk-forest)" }}>
+            {trucks.length}
+          </p>
+        </div>
+        <div className="sk-card p-4">
+          <p className="text-xs font-medium" style={{ color: "var(--sk-text-secondary)" }}>
+            Pinned Garbage Boxes
+          </p>
+          <p className="mt-1 text-2xl font-bold" style={{ color: "var(--sk-forest)" }}>
+            {boxes.length}
+          </p>
+        </div>
+        <div className="sk-card p-4">
+          <p className="text-xs font-medium" style={{ color: "var(--sk-text-secondary)" }}>
+            Route Collection Progress
+          </p>
+          <p className="mt-1 text-2xl font-bold" style={{ color: "var(--sk-primary)" }}>
+            {routeCompletion}%
+          </p>
+        </div>
+        <div
+          className="sk-card p-4"
+          style={
+            activeAlerts.length > 0
+              ? { background: "var(--sk-danger-bg)", borderColor: "var(--sk-danger)" }
+              : undefined
+          }
+        >
+          <p
+            className="text-xs font-medium"
+            style={{
+              color:
+                activeAlerts.length > 0
+                  ? "var(--sk-danger)"
+                  : "var(--sk-text-secondary)",
+            }}
+          >
+            Unacknowledged Missed Alerts
+          </p>
+          <p
+            className="mt-1 text-2xl font-bold"
+            style={{
+              color:
+                activeAlerts.length > 0
+                  ? "var(--sk-danger)"
+                  : "var(--sk-forest)",
+            }}
+          >
+            {activeAlerts.length}
+          </p>
+        </div>
+      </section>
+
+      {/* Live Missed-Box Escalations */}
+      {activeAlerts.length > 0 && (
+        <section
+          className="sk-card p-5"
+          style={{
+            background: "var(--sk-danger-bg)",
+            borderColor: "var(--sk-danger)",
+          }}
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold" style={{ color: "var(--sk-danger)" }}>
+              Missed-Box Geofence Alerts ({activeAlerts.length})
+            </h2>
+            <span className="sk-badge sk-badge--danger">Action Required</span>
+          </div>
+          <div className="mt-3 space-y-2">
+            {activeAlerts.map((alert) => (
+              <div
+                key={alert.id}
+                className="flex flex-col justify-between gap-3 rounded-xl bg-white p-3.5 sm:flex-row sm:items-center"
+                style={{ border: "1px solid var(--sk-border)" }}
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="sk-badge sk-badge--danger">
+                      {alert.boxCode}
+                    </span>
+                    <span className="text-xs font-medium" style={{ color: "var(--sk-text-secondary)" }}>
+                      District {alert.district}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm font-medium">{alert.message}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleAcknowledgeAlert(alert.id)}
+                  className="sk-btn sk-btn--outline text-xs"
+                >
+                  Acknowledge
+                </button>
+              </div>
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* Interactive Karachi Fleet Map */}
+      <KarachiFleetMap
+        trucks={trucks}
+        boxes={boxes}
+        routes={
+          selectedDistrict === "All"
+            ? routes
+            : routes.filter((r) => r.district === selectedDistrict)
+        }
+        selectedBoxId={selectedBox?.id}
+        onSelectBox={(box) => setSelectedBox(box)}
+      />
+
+      {selectedBox && (
+        <div className="sk-card flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <span className="sk-badge sk-badge--info">{selectedBox.code}</span>
+            <h3 className="mt-1 font-semibold">{selectedBox.label}</h3>
+            <p className="text-xs" style={{ color: "var(--sk-text-secondary)" }}>
+              District {selectedBox.district} • Fill: {selectedBox.fillPercent}%
+              • Geofence: {selectedBox.geofenceRadiusMeters}m • GPS:{" "}
+              {selectedBox.lat.toFixed(4)}, {selectedBox.lng.toFixed(4)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSelectedBox(null)}
+            className="sk-btn sk-btn--secondary text-xs"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Trucks & Pinned Boxes Lists */}
+      <section className="grid gap-6 lg:grid-cols-2">
+        {/* Active Trucks */}
+        <div className="sk-card p-5">
+          <h2 className="text-base font-semibold" style={{ color: "var(--sk-forest)" }}>
+            District Trucks ({trucks.length})
+          </h2>
+          {loading ? (
+            <p className="mt-3 text-sm" style={{ color: "var(--sk-text-secondary)" }}>
+              Loading fleet telemetry...
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {trucks.map((truck) => {
+                const truckBoxes = boxes.filter(
+                  (b) => b.routeId === truck.routeId
+                );
+                const done = truckBoxes.filter(
+                  (b) => b.status === "collected"
+                ).length;
+                const pct =
+                  truckBoxes.length > 0
+                    ? Math.round((done / truckBoxes.length) * 100)
+                    : 0;
+
+                return (
+                  <li
+                    key={truck.id}
+                    className="rounded-xl p-3.5"
+                    style={{
+                      background: "var(--sk-surface-muted)",
+                      border: "1px solid var(--sk-border)",
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold">{truck.plateNumber}</span>
+                        <span
+                          className="ml-2 text-xs"
+                          style={{ color: "var(--sk-text-secondary)" }}
+                        >
+                          {truck.driverName} • District {truck.district}
+                        </span>
+                      </div>
+                      <span
+                        className={`sk-badge ${
+                          truck.status === "active"
+                            ? "sk-badge--success"
+                            : truck.status === "at_hub"
+                              ? "sk-badge--info"
+                              : "sk-badge--warning"
+                        }`}
+                      >
+                        {truck.status.replace("_", " ")}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-xs">
+                      <span style={{ color: "var(--sk-text-secondary)" }}>
+                        Route Progress: {done}/{truckBoxes.length} boxes ({pct}%)
+                      </span>
+                      {truck.missedAlertsCount > 0 && (
+                        <span
+                          className="font-semibold"
+                          style={{ color: "var(--sk-danger)" }}
+                        >
+                          {truck.missedAlertsCount} Missed Alert(s)
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {/* Pinned Garbage Boxes */}
+        <div className="sk-card p-5">
+          <h2 className="text-base font-semibold" style={{ color: "var(--sk-forest)" }}>
+            Pinned Garbage Boxes ({boxes.length})
+          </h2>
+          <ul className="mt-4 space-y-3">
+            {boxes.map((box) => {
+              const badgeClass =
+                box.status === "collected"
+                  ? "sk-badge--success"
+                  : box.status === "missed"
+                    ? "sk-badge--danger"
+                    : box.status === "skipped"
+                      ? "sk-badge--warning"
+                      : "sk-badge--info";
+
+              return (
+                <li
+                  key={box.id}
+                  onClick={() => setSelectedBox(box)}
+                  className="cursor-pointer rounded-xl p-3.5 transition-colors hover:opacity-90"
+                  style={{
+                    background: "var(--sk-surface-muted)",
+                    border: "1px solid var(--sk-border)",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold">{box.code}</span>
+                      <span className="ml-2 text-sm">{box.label}</span>
+                    </div>
+                    <span className={`sk-badge ${badgeClass}`}>
+                      {box.status}
+                    </span>
+                  </div>
+                  <div
+                    className="mt-1 flex flex-wrap items-center gap-3 text-xs"
+                    style={{ color: "var(--sk-text-secondary)" }}
+                  >
+                    <span>District {box.district}</span>
+                    <span>Fill: {box.fillPercent}%</span>
+                    <span>Geofence: {box.geofenceRadiusMeters}m</span>
+                    {box.skipReason && <span>Reason: {box.skipReason}</span>}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
