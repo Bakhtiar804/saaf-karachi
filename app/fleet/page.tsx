@@ -19,6 +19,9 @@ export default function FleetCommandPage() {
   const sessionUser = session?.user as
     | { name?: string | null; role?: string; district?: string }
     | undefined;
+  const hasSpecificDistrict = Boolean(
+    sessionUser?.district && sessionUser.district.toUpperCase() !== "ALL"
+  );
 
   const [selectedDistrict, setSelectedDistrict] = useState<string>("All");
   const [trucks, setTrucks] = useState<Truck[]>([]);
@@ -154,6 +157,7 @@ export default function FleetCommandPage() {
               {sessionUser?.name && (
                 <span className="sk-badge sk-badge--info">
                   {sessionUser.name} ({sessionUser.role || "MANAGER"})
+                  {!hasSpecificDistrict && " • All Districts"}
                 </span>
               )}
             </div>
@@ -173,15 +177,16 @@ export default function FleetCommandPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {sessionUser?.district && selectedDistrict !== sessionUser.district && (
-              <button
-                type="button"
-                onClick={() => setSelectedDistrict(sessionUser.district!)}
-                className="sk-btn sk-btn--secondary text-sm"
-              >
-                My District ({sessionUser.district})
-              </button>
-            )}
+            {hasSpecificDistrict &&
+              selectedDistrict !== sessionUser?.district && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDistrict(sessionUser!.district!)}
+                  className="sk-btn sk-btn--secondary text-sm"
+                >
+                  My District ({sessionUser!.district})
+                </button>
+              )}
             <Link href="/team" className="sk-btn sk-btn--secondary text-sm">
               Manage Loaders
             </Link>

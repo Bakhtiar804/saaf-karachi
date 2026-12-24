@@ -107,7 +107,8 @@ export async function GET(req: NextRequest) {
           });
         }
 
-        const filterByDistrict = district && district !== "All";
+        const filterByDistrict =
+          district && district.toUpperCase() !== "ALL";
         return NextResponse.json({
           trucks: filterByDistrict
             ? trucks.filter((t) => t.district === district)
@@ -146,7 +147,7 @@ export async function GET(req: NextRequest) {
   }
 
   // District / Command query (used by Fleet Command)
-  const filterByDistrict = district && district !== "All";
+  const filterByDistrict = district && district.toUpperCase() !== "ALL";
   const trucks = filterByDistrict
     ? store.trucks.filter((t) => t.district === district)
     : store.trucks;

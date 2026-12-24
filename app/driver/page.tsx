@@ -13,6 +13,7 @@ import {
   interpolateRoutePosition,
   isInsideGeofence,
 } from "@/lib/geofence";
+import { getNearestKarachiDistrict } from "@/lib/karachiGeo";
 import { GarbageBox, MissedBoxAlert, Truck } from "@/lib/types";
 
 /**
@@ -472,7 +473,8 @@ export default function DriverPortalPage() {
           >
             <span>Start Depot (0%)</span>
             <span>
-              Current GPS: {currentLat.toFixed(4)}, {currentLng.toFixed(4)} (
+              Current GPS: {currentLat.toFixed(4)}, {currentLng.toFixed(4)} •
+              District {getNearestKarachiDistrict(currentLat, currentLng)} (
               {progress}%)
             </span>
             <span>Garbage Hub (100%)</span>
