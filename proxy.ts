@@ -25,6 +25,7 @@ function getHomeForRole(role: string): string {
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
+  const isLoginPage = pathname === "/login";
   const isAnyAuthPage = matchesPrefix(pathname, ANY_AUTH_PREFIXES);
   const isLoaderPage = matchesPrefix(pathname, LOADER_OR_ABOVE_PREFIXES);
   const isManagerPage = matchesPrefix(pathname, MANAGER_OR_ADMIN_PREFIXES);
@@ -35,7 +36,13 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/gemini") ||
     pathname.startsWith("/api/admin");
 
-  if (!isAnyAuthPage && !isLoaderPage && !isManagerPage && !isProtectedApi) {
+  if (
+    !isLoginPage &&
+    !isAnyAuthPage &&
+    !isLoaderPage &&
+    !isManagerPage &&
+    !isProtectedApi
+  ) {
     return NextResponse.next();
   }
 
@@ -43,6 +50,16 @@ export async function proxy(request: NextRequest) {
     req: request,
     secret: process.env.NEXTAUTH_SECRET,
   });
+
+  if (isLoginPage) {
+    if (token) {
+      const userRole = String(token.role || "CITIZEN");
+      return NextResponse.redirect(
+        new URL(getHomeForRole(userRole), request.url)
+      );
+    }
+    return NextResponse.next();
+  }
 
   if (!token) {
     if (isProtectedApi) {
@@ -83,6 +100,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/login",
     "/report/:path*",
     "/volunteer/:path*",
     "/heat/:path*",

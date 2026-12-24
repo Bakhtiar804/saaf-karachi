@@ -76,12 +76,6 @@ export async function POST(req: NextRequest) {
       .toLowerCase();
     const password = String(body?.password || "");
     const requestedRole = String(body?.role || (isManager ? "LOADER" : "MANAGER"));
-    const rawDistrict = String(body?.district || token.district || "South");
-    const district = KARACHI_DISTRICTS.includes(
-      rawDistrict as (typeof KARACHI_DISTRICTS)[number]
-    )
-      ? rawDistrict
-      : "South";
 
     // Strict server-side role creation hierarchy:
     // - SUPER_ADMIN can create MANAGER or LOADER (never another SUPER_ADMIN)
@@ -107,6 +101,17 @@ export async function POST(req: NextRequest) {
       }
       assignedRole = "LOADER";
     }
+
+    // City-wide roles (SUPER_ADMIN, MANAGER) are never restricted to one district.
+    const rawDistrict = String(body?.district || "South");
+    const district =
+      assignedRole === "MANAGER"
+        ? "ALL"
+        : KARACHI_DISTRICTS.includes(
+              rawDistrict as (typeof KARACHI_DISTRICTS)[number]
+            )
+          ? rawDistrict
+          : "South";
 
     if (name.length < 2) {
       return NextResponse.json(

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -104,10 +105,22 @@ const HUB_STREAMS = [
 ];
 
 export default function LandingPage() {
+  const { data: session } = useSession();
   const [activePreview, setActivePreview] = useState<PreviewTab>("ai");
   const [tons, setTons] = useState<number>(10);
   const [feePercent, setFeePercent] = useState<number>(2.5);
   const [wasteCat, setWasteCat] = useState<WasteCategory>("all");
+
+  const loggedInUser = session?.user as { role?: string } | undefined;
+  const userRole = String(loggedInUser?.role || "");
+  const dashboardHref =
+    userRole === "SUPER_ADMIN" ||
+    userRole === "ADMIN" ||
+    userRole === "MANAGER"
+      ? "/fleet"
+      : userRole === "LOADER" || userRole === "DRIVER"
+        ? "/driver"
+        : "/report";
 
   const streamBreakdown = HUB_STREAMS.map((s) => {
     const streamTons = tons * s.share;
@@ -164,26 +177,38 @@ export default function LandingPage() {
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[var(--sk-text-secondary)]">
-              Saaf Karachi connects citizens, volunteers, tracked garbage
-              trucks, and AI sorting hubs to turn urban waste into verified
-              industrial value — while keeping families safe from extreme heat.
+              Saaf Karachi connects citizens, loaders/drivers, managers, and AI
+              sorting hubs to turn urban waste into verified industrial value —
+              while keeping families safe from extreme heat.
             </p>
 
             <div className="flex flex-wrap gap-3">
-              <Link
-                href="/login?mode=signup"
-                className="sk-btn sk-btn--primary px-6 py-3 text-sm"
-              >
-                Join as Citizen
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/login"
-                className="sk-btn sk-btn--outline px-6 py-3 text-sm"
-              >
-                <Lock className="h-4 w-4" />
-                Sign In to Portal
-              </Link>
+              {loggedInUser ? (
+                <Link
+                  href={dashboardHref}
+                  className="sk-btn sk-btn--primary px-6 py-3 text-sm"
+                >
+                  Go to My Dashboard
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/login?mode=signup"
+                    className="sk-btn sk-btn--primary px-6 py-3 text-sm"
+                  >
+                    Join as Citizen
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="sk-btn sk-btn--outline px-6 py-3 text-sm"
+                  >
+                    <Lock className="h-4 w-4" />
+                    Sign In to Portal
+                  </Link>
+                </>
+              )}
             </div>
 
             {/* Quick Proof Stats */}
@@ -275,7 +300,7 @@ export default function LandingPage() {
                           PET / HDPE Plastic (35%)
                         </span>
                         <span className="mt-0.5 block text-[var(--sk-primary)]">
-                          Pellets &amp; Flakes • Rs. 2,800
+                          Flakes &amp; Pellets • Recyclable
                         </span>
                       </div>
                       <div className="rounded-[var(--sk-radius-sm)] bg-[var(--sk-mint-light)] p-3 text-xs">
@@ -283,7 +308,7 @@ export default function LandingPage() {
                           Food &amp; Organics (45%)
                         </span>
                         <span className="mt-0.5 block text-[var(--sk-primary)]">
-                          Biogas &amp; Fertilizer • Rs. 1,300
+                          Biogas &amp; Fertilizer • Recyclable
                         </span>
                       </div>
                     </div>
@@ -329,9 +354,9 @@ export default function LandingPage() {
                       </span>
                     </div>
                     <p className="text-sm text-[var(--sk-text-secondary)]">
-                      Real-time heat alerts guide citizens, drivers, and
-                      volunteers to the nearest chilled drinking water (Sabeel)
-                      and shaded shelters.
+                      Real-time heat alerts guide citizens and field loaders to
+                      the nearest chilled drinking water (Sabeel) and shaded
+                      shelters.
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <div className="flex items-center gap-2.5 rounded-[var(--sk-radius-sm)] bg-[var(--sk-info-bg)] p-3 text-xs">
@@ -429,7 +454,7 @@ export default function LandingPage() {
             {
               step: "02",
               title: "Track, Alert & Clean",
-              desc: "Volunteers claim nearby clean-ups while district trucks follow fixed routes with automated missed-box geofence alerts.",
+              desc: "District trucks and loaders follow fixed routes with automated missed-box geofence alerts until every report is cleared.",
               icon: Truck,
             },
             {
@@ -672,7 +697,7 @@ export default function LandingPage() {
               Citizen
             </h3>
             <p className="text-xs leading-relaxed text-[var(--sk-text)]">
-              Report garbage piles with AI scan, join volunteer clean-ups, and
+              Report garbage piles with live camera + AI scan, track status, and
               find water &amp; shade points.
             </p>
           </div>
@@ -704,7 +729,7 @@ export default function LandingPage() {
           <div className="sk-card sk-card--dark p-5 space-y-2.5">
             <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Single DB Account
+              City-Wide Control
             </span>
             <h3 className="text-lg font-bold text-white">Super Admin</h3>
             <p className="text-xs leading-relaxed text-white/80">

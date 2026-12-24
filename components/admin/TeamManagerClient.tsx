@@ -91,7 +91,8 @@ export default function TeamManagerClient() {
           name,
           email,
           password,
-          district,
+          district:
+            isSuperAdmin && roleToCreate === "MANAGER" ? "ALL" : district,
           role: isSuperAdmin ? roleToCreate : "LOADER",
         }),
       });
@@ -176,7 +177,7 @@ export default function TeamManagerClient() {
                       setRoleToCreate(e.target.value as "MANAGER" | "LOADER")
                     }
                   >
-                    <option value="MANAGER">Manager (District / Hub Ops)</option>
+                    <option value="MANAGER">Manager (All Districts)</option>
                     <option value="LOADER">Loader / Driver (Garbage Truck)</option>
                   </Select>
                 </div>
@@ -227,21 +228,30 @@ export default function TeamManagerClient() {
                 />
               </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[var(--sk-text)]">
-                  Assigned District
-                </label>
-                <Select
-                  value={district}
-                  onChange={(e) => setDistrict(e.target.value)}
-                >
-                  {KARACHI_DISTRICTS.map((d) => (
-                    <option key={d} value={d}>
-                      District {d}
-                    </option>
-                  ))}
-                </Select>
-              </div>
+              {(isSuperAdmin ? roleToCreate === "LOADER" : true) && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[var(--sk-text)]">
+                    Assigned District
+                  </label>
+                  <Select
+                    value={district}
+                    onChange={(e) => setDistrict(e.target.value)}
+                  >
+                    {KARACHI_DISTRICTS.map((d) => (
+                      <option key={d} value={d}>
+                        District {d}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+
+              {isSuperAdmin && roleToCreate === "MANAGER" && (
+                <p className="rounded-[var(--sk-radius-sm)] bg-[var(--sk-mint-light)] px-3 py-2 text-xs text-[var(--sk-primary)]">
+                  Managers have <strong>city-wide access</strong> across all 7
+                  Karachi districts (not locked to South/East/etc.).
+                </p>
+              )}
 
               {error && (
                 <div className="flex items-start gap-2 rounded-[var(--sk-radius-sm)] bg-[var(--sk-danger-bg)] p-3 text-xs font-medium text-[var(--sk-danger)]">
@@ -318,7 +328,11 @@ export default function TeamManagerClient() {
                           </Badge>
                         </td>
                         <td className="py-3 text-xs text-[var(--sk-text)]">
-                          {u.district}
+                          {u.role === "SUPER_ADMIN" ||
+                          u.role === "MANAGER" ||
+                          u.district === "ALL"
+                            ? "All Districts"
+                            : u.district}
                         </td>
                       </tr>
                     ))}

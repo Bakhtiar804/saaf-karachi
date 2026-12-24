@@ -110,25 +110,23 @@ Carefully inspect the uploaded image (user title: "${title}").
 FIRST, determine if this image actually shows real garbage, litter, dumped waste, overflowing bin, construction debris, sewage/drain blockage, or recyclable waste materials (plastic bottles, scrap metal, cardboard, e-waste, food waste, tyres, etc.).
 
 - If it does NOT show garbage/waste (for example: a QR code, screenshot, meme, document, selfie, empty clean street, logo, food plate being served, animal, car, etc.):
-  Set "isGarbage": false, set "detectedSubject" to what the image actually shows, write a clear 1-sentence "summary" explaining why it was rejected, set "totalEstimatedValuePkr": 0, "hazardWarning": null, and "recyclableItems": [].
+  Set "isGarbage": false, set "detectedSubject" to what the image actually shows, write a clear 1-sentence "summary" explaining why it was rejected, "hazardWarning": null, and "recyclableItems": [].
 
 - If it DOES show garbage/waste:
-  Set "isGarbage": true, set "detectedSubject" to a short label (e.g. "Mixed street garbage pile"), estimate realistic material percentages (summing near 100%) and fair Karachi PKR scrap/recovery value in "recyclableItems".
+  Set "isGarbage": true, set "detectedSubject" to a short label (e.g. "Mixed street garbage pile"), identify the visible materials with approximate percentage share (summing near 100%), whether each is recyclable, and the suggested circular conversion pathway. Do NOT estimate money or PKR prices from a photo.
 
 Return ONLY valid JSON matching this exact shape:
 {
   "isGarbage": boolean,
   "detectedSubject": "short description of what is actually in the photo",
   "summary": "1 concise sentence describing the photo or rejection reason",
-  "totalEstimatedValuePkr": number,
   "hazardWarning": "optional short warning if medical/e-waste/blocked drain, else null",
   "recyclableItems": [
     {
       "material": "e.g. PET / HDPE Plastic",
       "estimatedPercent": number,
       "recyclable": boolean,
-      "suggestedConversion": "e.g. Mechanical Recycling (Flakes & Pellets)",
-      "estimatedValuePkr": number
+      "suggestedConversion": "e.g. Mechanical Recycling (Flakes & Pellets)"
     }
   ]
 }`;
@@ -174,15 +172,28 @@ Return ONLY valid JSON matching this exact shape:
           : isGarbage
             ? "Garbage waste detected in image."
             : "This image does not appear to contain garbage or recyclable waste.",
-      totalEstimatedValuePkr: isGarbage
-        ? Number(parsed?.totalEstimatedValuePkr) || 0
-        : 0,
       hazardWarning:
         typeof parsed?.hazardWarning === "string" ? parsed.hazardWarning : null,
       recyclableItems:
         isGarbage && Array.isArray(parsed?.recyclableItems)
-          ? parsed.recyclableItems
+          ? parsed.recyclableItems.map(
+              (item: {
+                material?: string;
+                estimatedPercent?: number;
+                recyclable?: boolean;
+                suggestedConversion?: string;
+              }) => ({
+                material: String(item?.material || "Mixed Waste"),
+                estimatedPercent: Number(item?.estimatedPercent) || 0,
+                recyclable: Boolean(item?.recyclable),
+                suggestedConversion: String(
+                  item?.suggestedConversion || "Hub Sorting"
+                ),
+                estimatedValuePkr: 0,
+              })
+            )
           : [],
+      totalEstimatedValuePkr: 0,
     });
   } catch (err) {
     console.error("Gemini vision error:", err);

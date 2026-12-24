@@ -21,7 +21,10 @@ import {
   Recycle,
   AlertTriangle,
   XCircle,
+  Upload,
 } from "lucide-react";
+import CameraCaptureModal from "@/components/citizen/CameraCaptureModal";
+import { resolveKarachiDistrict } from "@/lib/karachiGeo";
 
 export default function ReportPileClient() {
   const [piles, setPiles] = useState<PileReport[]>([]);
@@ -43,6 +46,7 @@ export default function ReportPileClient() {
   );
   const [aiError, setAiError] = useState<string>("");
   const [feedback, setFeedback] = useState<string>("");
+  const [cameraOpen, setCameraOpen] = useState<boolean>(false);
 
   async function loadPiles() {
     try {
@@ -63,16 +67,34 @@ export default function ReportPileClient() {
       setGpsStatus("Geolocation not supported in this browser.");
       return;
     }
-    setGpsStatus("Detecting GPS...");
+    setGpsStatus("Detecting GPS & Karachi district...");
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLat(pos.coords.latitude.toFixed(5));
-        setLng(pos.coords.longitude.toFixed(5));
-        setGpsStatus("GPS locked!");
+      async (pos) => {
+        const nextLat = pos.coords.latitude;
+        const nextLng = pos.coords.longitude;
+        setLat(nextLat.toFixed(5));
+        setLng(nextLng.toFixed(5));
+
+        const { district: detectedDistrict, areaLabel } =
+          await resolveKarachiDistrict(nextLat, nextLng);
+        setDistrict(detectedDistrict);
+        if (areaLabel && !title.trim()) {
+          setTitle(`Garbage Pile near ${areaLabel}`);
+        }
+        setGpsStatus(
+          areaLabel
+            ? `GPS detected: District ${detectedDistrict} (${areaLabel})`
+            : `GPS detected: District ${detectedDistrict}`
+        );
       },
-      () => {
-        setGpsStatus("Could not access GPS; using Karachi default pin.");
-      }
+      (err) => {
+        setGpsStatus(
+          err.code === err.PERMISSION_DENIED
+            ? "Location permission denied. Please allow GPS in browser settings."
+            : "Could not access GPS; please select district manually."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }
 
@@ -115,13 +137,8 @@ export default function ReportPileClient() {
     }
   }
 
-  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    // Allow re-selecting the same file after an error
-    e.target.value = "";
-
-    setPhotoPreview("");
+  async function processPhotoDataUrl(dataUrl: string) {
+    setPhotoPreview(dataUrl);
     setUploadedUrl("");
     setAiResult(null);
     setAiError("");
@@ -129,11 +146,7 @@ export default function ReportPileClient() {
     setFeedback("");
 
     try {
-      // 1) Validate, resize, and convert to clean JPEG data URL
-      const dataUrl = await normalizeImageToJpeg(file);
-      setPhotoPreview(dataUrl);
-
-      // 2) Run Gemini Vision verification + recyclable scan FIRST
+      // 1) Run Gemini Vision verification + recyclable scan FIRST
       const aiRes = await fetch("/api/gemini/analyze-pile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -158,7 +171,7 @@ export default function ReportPileClient() {
       };
       setAiResult(analysis);
 
-      // 3) Only upload to Cloudinary if the image actually contains garbage/waste
+      // 2) Only upload to Cloudinary if the image actually contains garbage/waste
       if (analysis.isGarbage) {
         const upRes = await fetch("/api/upload", {
           method: "POST",
@@ -178,6 +191,32 @@ export default function ReportPileClient() {
           : "Network error during AI scan. Please retry."
       );
     } finally {
+      setAnalyzing(false);
+    }
+  }
+
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    // Allow re-selecting the same file after an error
+    e.target.value = "";
+
+    setPhotoPreview("");
+    setUploadedUrl("");
+    setAiResult(null);
+    setAiError("");
+    setAnalyzing(true);
+    setFeedback("");
+
+    try {
+      const dataUrl = await normalizeImageToJpeg(file);
+      await processPhotoDataUrl(dataUrl);
+    } catch (err) {
+      setAiError(
+        err instanceof Error
+          ? err.message
+          : "Could not read this image file."
+      );
       setAnalyzing(false);
     }
   }
@@ -216,7 +255,7 @@ export default function ReportPileClient() {
         setAiResult(null);
         setAiError("");
         setFeedback(
-          "Report submitted! Volunteers & District Fleet can now see it."
+          "Report submitted! District Fleet & Managers can now see it."
         );
       }
     } finally {
@@ -235,17 +274,14 @@ export default function ReportPileClient() {
               Report a Garbage Pile
             </h1>
             <p className="mt-1 text-sm text-[var(--sk-text-secondary)]">
-              Snap a photo + GPS pin. Gemini AI verifies it&apos;s real waste,
-              spots recyclables, and routes it to volunteers &amp; district
-              trucks.
+              Snap a live photo or upload with GPS pin. Gemini AI verifies
+              it&apos;s real waste, spots recyclables, and routes it to the
+              district fleet.
             </p>
           </div>
           <div className="flex gap-2">
             <a href="/heat" className="sk-btn sk-btn--outline text-xs">
               Heat &amp; Water Map
-            </a>
-            <a href="/volunteer" className="sk-btn sk-btn--primary text-xs">
-              Claim Clean-Up
             </a>
           </div>
         </div>
@@ -262,42 +298,82 @@ export default function ReportPileClient() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Photo Upload */}
+              {/* Photo Capture & Upload */}
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-[var(--sk-text)]">
                   1. Take or Upload Photo
                 </label>
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-[var(--sk-radius-md)] border-2 border-dashed border-[var(--sk-border-hover)] bg-[var(--sk-mint-light)] p-5 text-center transition hover:border-[var(--sk-primary)]">
+
+                <div className="rounded-[var(--sk-radius-md)] border-2 border-dashed border-[var(--sk-border-hover)] bg-[var(--sk-mint-light)] p-4 text-center">
                   {photoPreview ? (
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       <img
                         src={photoPreview}
                         alt="Uploaded pile preview"
-                        className="mx-auto max-h-48 rounded-[var(--sk-radius-sm)] object-cover"
+                        className="mx-auto max-h-52 rounded-[var(--sk-radius-sm)] object-cover shadow-sm"
                       />
-                      <span className="block text-[11px] font-medium text-[var(--sk-text-secondary)]">
-                        Click to replace photo
-                      </span>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          onClick={() => setCameraOpen(true)}
+                        >
+                          <Camera className="h-3.5 w-3.5" />
+                          Retake with Camera
+                        </Button>
+                        <label className="sk-btn sk-btn--outline min-h-9 cursor-pointer px-3 py-1.5 text-xs">
+                          <Upload className="h-3.5 w-3.5" />
+                          Upload Another
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/gif"
+                            onChange={handlePhotoChange}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
                     </div>
                   ) : (
-                    <>
-                      <Camera className="h-8 w-8 text-[var(--sk-primary)]" />
-                      <span className="mt-2 text-sm font-semibold text-[var(--sk-primary)]">
-                        Tap to capture or choose image
-                      </span>
-                      <span className="text-xs text-[var(--sk-text-secondary)]">
-                        Supports JPG, PNG, WebP
-                      </span>
-                    </>
+                    <div className="space-y-3 py-2">
+                      <Camera className="mx-auto h-8 w-8 text-[var(--sk-primary)]" />
+                      <div>
+                        <p className="text-sm font-semibold text-[var(--sk-forest)]">
+                          Capture live or upload a garbage pile photo
+                        </p>
+                        <p className="text-xs text-[var(--sk-text-secondary)]">
+                          Supports live camera &amp; JPG, PNG, WebP
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setCameraOpen(true)}
+                        >
+                          <Camera className="h-3.5 w-3.5" />
+                          Take Photo (Camera)
+                        </Button>
+                        <label className="sk-btn sk-btn--outline min-h-9 cursor-pointer px-3 py-1.5 text-xs">
+                          <Upload className="h-3.5 w-3.5" />
+                          Upload File
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/gif"
+                            onChange={handlePhotoChange}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    </div>
                   )}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    capture="environment"
-                    onChange={handlePhotoChange}
-                    className="hidden"
-                  />
-                </label>
+                </div>
+
+                <CameraCaptureModal
+                  open={cameraOpen}
+                  onClose={() => setCameraOpen(false)}
+                  onCapture={(jpegUrl) => processPhotoDataUrl(jpegUrl)}
+                />
               </div>
 
               {/* Loading */}
@@ -352,8 +428,7 @@ export default function ReportPileClient() {
                       Gemini AI Recyclable Scan
                     </span>
                     <Badge variant="success">
-                      Est. Rs.{" "}
-                      {aiResult.totalEstimatedValuePkr.toLocaleString()}
+                      Verified Waste
                     </Badge>
                   </div>
                   <p className="text-xs text-[var(--sk-text)]">
@@ -369,7 +444,7 @@ export default function ReportPileClient() {
                     {aiResult.recyclableItems.map((item, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between rounded-[var(--sk-radius-sm)] bg-[var(--sk-surface)] px-3 py-2 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-[var(--sk-radius-sm)] bg-[var(--sk-surface)] px-3 py-2 text-xs"
                       >
                         <div>
                           <span className="font-semibold text-[var(--sk-text)]">
@@ -379,9 +454,12 @@ export default function ReportPileClient() {
                             {item.suggestedConversion}
                           </span>
                         </div>
-                        <span className="font-semibold text-[var(--sk-success)]">
-                          Rs. {item.estimatedValuePkr.toLocaleString()}
-                        </span>
+                        <Badge
+                          variant={item.recyclable ? "success" : "warning"}
+                          className="text-[10px]"
+                        >
+                          {item.recyclable ? "Recyclable" : "Residual"}
+                        </Badge>
                       </div>
                     ))}
                   </div>
@@ -532,8 +610,7 @@ export default function ReportPileClient() {
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--sk-primary)]">
                         <Recycle className="h-3.5 w-3.5" />
-                        AI Value: Rs.{" "}
-                        {pile.aiAnalysis.totalEstimatedValuePkr.toLocaleString()}
+                        AI Detected:
                       </span>
                       {pile.aiAnalysis.recyclableItems.map((r, i) => (
                         <Badge key={i} variant="new" className="text-[10px]">

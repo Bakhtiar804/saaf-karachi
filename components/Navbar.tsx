@@ -22,7 +22,6 @@ const PUBLIC_LINKS = [
 
 const CITIZEN_LINKS = [
   { href: "/report", label: "Report Pile", group: "Clean & Cool" },
-  { href: "/volunteer", label: "Volunteer", group: "Clean & Cool" },
   { href: "/heat", label: "Heat & Shade", group: "Clean & Cool" },
 ];
 
@@ -61,6 +60,12 @@ export default function Navbar() {
   const isSuperAdmin = role === "SUPER_ADMIN" || role === "ADMIN";
   const isManager = role === "MANAGER";
   const isLoader = role === "LOADER" || role === "DRIVER";
+
+  const dashboardHref = isSuperAdmin || isManager
+    ? "/fleet"
+    : isLoader
+      ? "/driver"
+      : "/report";
 
   const appLinks = isSuperAdmin
     ? SUPER_ADMIN_LINKS
@@ -135,6 +140,14 @@ export default function Navbar() {
         <div className="flex items-center gap-2">
           {isLoggedIn ? (
             <div className="hidden items-center gap-2 sm:flex">
+              {pathname !== dashboardHref && (
+                <Link
+                  href={dashboardHref}
+                  className="sk-btn sk-btn--primary min-h-9 px-3 py-1 text-xs"
+                >
+                  Dashboard
+                </Link>
+              )}
               <span className={`sk-badge ${roleBadgeClass}`}>
                 {(isSuperAdmin || isManager) && (
                   <ShieldCheck className="h-3.5 w-3.5" />
@@ -169,15 +182,17 @@ export default function Navbar() {
             </div>
           )}
 
-          {/* Mobile Toggle */}
-          <button
-            type="button"
-            onClick={() => setOpen(!open)}
-            className="sk-btn sk-btn--outline min-h-9 px-2.5 py-1.5 lg:hidden"
-            aria-label="Toggle navigation"
-          >
-            {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-          </button>
+          {/* Mobile Toggle (wrapper div ensures lg:hidden beats unlayered .sk-btn display:inline-flex) */}
+          <div className="lg:hidden">
+            <button
+              type="button"
+              onClick={() => setOpen(!open)}
+              className="sk-btn sk-btn--outline min-h-9 px-2.5 py-1.5"
+              aria-label="Toggle navigation"
+            >
+              {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </div>
 
