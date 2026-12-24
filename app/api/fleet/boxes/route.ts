@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getFleetStore } from "../store";
+import { prisma } from "@/lib/prisma";
 import { KarachiDistrict } from "@/lib/types";
+import { getFleetStore } from "../store";
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
@@ -37,14 +38,42 @@ export async function POST(req: NextRequest) {
     store.routes.find((r) => r.district === district) ||
     store.routes[0];
 
+  const normalizedCode = code.trim().toUpperCase();
+  const resolvedLat = Number(lat) || matchedRoute.waypoints[1]?.lat || 24.86;
+  const resolvedLng = Number(lng) || matchedRoute.waypoints[1]?.lng || 67.03;
+
+  if (prisma) {
+    try {
+      const created = await prisma.garbageBox.create({
+        data: {
+          code: normalizedCode,
+          label: label.trim(),
+          district,
+          routeId: matchedRoute.id,
+          lat: resolvedLat,
+          lng: resolvedLng,
+          geofenceRadiusMeters: Number(geofenceRadiusMeters) || 80,
+          fillPercent: Number(fillPercent) || 75,
+          status: "pending",
+        },
+      });
+      return NextResponse.json(
+        { ok: true, box: created, source: "neon-postgres" },
+        { status: 201 }
+      );
+    } catch (err) {
+      console.error("Prisma POST /api/fleet/boxes fallback:", err);
+    }
+  }
+
   const newBox = {
     id: `box-${Date.now()}`,
-    code: code.trim().toUpperCase(),
+    code: normalizedCode,
     label: label.trim(),
     district,
     routeId: matchedRoute.id,
-    lat: Number(lat) || matchedRoute.waypoints[1]?.lat || 24.86,
-    lng: Number(lng) || matchedRoute.waypoints[1]?.lng || 67.03,
+    lat: resolvedLat,
+    lng: resolvedLng,
     geofenceRadiusMeters: Number(geofenceRadiusMeters) || 80,
     fillPercent: Number(fillPercent) || 75,
     status: "pending" as const,
@@ -52,5 +81,5 @@ export async function POST(req: NextRequest) {
   };
 
   store.boxes.push(newBox);
-  return NextResponse.json({ ok: true, box: newBox }, { status: 201 });
+  return NextResponse.json({ ok: true, box: newBox, source: "memory" }, { status: 201 });
 }
