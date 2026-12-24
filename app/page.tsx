@@ -1,8 +1,10 @@
-import ReportPileClient from "@/components/citizen/ReportPileClient";
+import LandingPage from "@/components/landing/LandingPage";
 
 /**
- * OWNER: Person 1 (feat/citizen-heat)
+ * Public interactive landing page for Saaf Karachi.
+ * All internal portals (/report, /volunteer, /heat, /fleet, /driver, /hub, /marketplace)
+ * are protected by proxy.ts and require login.
  */
-export default function ReportPilePage() {
-  return <ReportPileClient />;
+export default function HomePage() {
+  return <LandingPage />;
 }

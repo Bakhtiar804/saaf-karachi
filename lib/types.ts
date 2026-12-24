@@ -44,6 +44,8 @@ export interface PileReport {
   reportedAt: string;
   claimedBy?: string;
   aiAnalysis?: {
+    isGarbage?: boolean;
+    detectedSubject?: string;
     summary: string;
     recyclableItems: RecyclableItem[];
     totalEstimatedValuePkr: number;

@@ -1,9 +1,11 @@
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import { prisma } from "@/lib/prisma";
+import { verifyPassword } from "@/lib/password";
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
-  secret: process.env.NEXTAUTH_SECRET || "saaf-karachi-dev-secret-change-me",
+  secret: process.env.NEXTAUTH_SECRET,
   pages: {
     signIn: "/login",
   },
@@ -11,19 +13,44 @@ export const authOptions: NextAuthOptions = {
     CredentialsProvider({
       name: "Saaf Karachi Account",
       credentials: {
-        name: { label: "Name", type: "text", placeholder: "Ayesha Khan" },
-        email: { label: "Email", type: "email", placeholder: "ayesha@karachi.pk" },
-        role: { label: "Role", type: "text", placeholder: "CITIZEN" },
-        district: { label: "District", type: "text", placeholder: "South" },
+        email: {
+          label: "Email",
+          type: "email",
+          placeholder: "you@karachi.pk",
+        },
+        password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email) return null;
+        const email = credentials?.email?.trim().toLowerCase();
+        const password = credentials?.password;
+
+        if (!email || !password) {
+          throw new Error("Please enter both email and password.");
+        }
+
+        if (!prisma) {
+          throw new Error("Database connection is not configured.");
+        }
+
+        const user = await prisma.user.findUnique({
+          where: { email },
+        });
+
+        if (!user || !user.passwordHash) {
+          throw new Error("Invalid email or password.");
+        }
+
+        const valid = verifyPassword(password, user.passwordHash);
+        if (!valid) {
+          throw new Error("Invalid email or password.");
+        }
+
         return {
-          id: credentials.email,
-          name: credentials.name || credentials.email.split("@")[0],
-          email: credentials.email,
-          role: credentials.role || "CITIZEN",
-          district: credentials.district || "South",
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          district: user.district,
         };
       },
     }),
@@ -31,16 +58,27 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.role = (user as { role?: string }).role ?? "CITIZEN";
-        token.district = (user as { district?: string }).district ?? "South";
+        const typedUser = user as {
+          id?: string;
+          role?: string;
+          district?: string;
+        };
+        token.uid = typedUser.id ?? token.sub;
+        token.role = typedUser.role ?? "CITIZEN";
+        token.district = typedUser.district ?? "South";
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
-        (session.user as { role?: string }).role = token.role as string;
-        (session.user as { district?: string }).district =
-          token.district as string;
+        const typedSessionUser = session.user as {
+          id?: string;
+          role?: string;
+          district?: string;
+        };
+        typedSessionUser.id = token.uid as string;
+        typedSessionUser.role = (token.role as string) ?? "CITIZEN";
+        typedSessionUser.district = (token.district as string) ?? "South";
       }
       return session;
     },

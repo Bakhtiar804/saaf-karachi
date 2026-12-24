@@ -8,6 +8,9 @@ datasource db {
 
 enum UserRole {
   CITIZEN
+  LOADER
+  MANAGER
+  SUPER_ADMIN
   VOLUNTEER
   DRIVER
   ADMIN
@@ -22,6 +25,7 @@ model User {
   role         UserRole     @default(CITIZEN)
   district     String       @default("South")
   points       Int          @default(0)
+  createdById  String?
   createdAt    DateTime     @default(now())
   reports      PileReport[] @relation("Reporter")
   claimedPiles PileReport[] @relation("Volunteer")

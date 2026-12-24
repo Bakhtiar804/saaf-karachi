@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import { KARACHI_DISTRICTS, KarachiDistrict, PileReport } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import {
@@ -14,6 +20,7 @@ import {
   Loader2,
   Recycle,
   AlertTriangle,
+  XCircle,
 } from "lucide-react";
 
 export default function ReportPileClient() {
@@ -31,7 +38,10 @@ export default function ReportPileClient() {
   const [analyzing, setAnalyzing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<string>("");
-  const [aiResult, setAiResult] = useState<PileReport["aiAnalysis"] | null>(null);
+  const [aiResult, setAiResult] = useState<PileReport["aiAnalysis"] | null>(
+    null
+  );
+  const [aiError, setAiError] = useState<string>("");
   const [feedback, setFeedback] = useState<string>("");
 
   async function loadPiles() {
@@ -66,19 +76,90 @@ export default function ReportPileClient() {
     );
   }
 
+  async function normalizeImageToJpeg(file: File): Promise<string> {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () =>
+          reject(
+            new Error(
+              "Could not read this image file. Please upload a standard JPG, PNG, or WebP photo (HEIC/AVIF/SVG are not supported)."
+            )
+          );
+        el.src = objectUrl;
+      });
+
+      const maxDim = 1280;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        throw new Error("Could not process image in browser.");
+      }
+
+      // Fill white background so transparent PNGs convert cleanly to JPEG
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      return canvas.toDataURL("image/jpeg", 0.85);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
   async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    // Allow re-selecting the same file after an error
+    e.target.value = "";
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = reader.result as string;
+    setPhotoPreview("");
+    setUploadedUrl("");
+    setAiResult(null);
+    setAiError("");
+    setAnalyzing(true);
+    setFeedback("");
+
+    try {
+      // 1) Validate, resize, and convert to clean JPEG data URL
+      const dataUrl = await normalizeImageToJpeg(file);
       setPhotoPreview(dataUrl);
-      setAnalyzing(true);
-      setFeedback("");
 
-      try {
-        // 1) Upload to Cloudinary (or inline fallback)
+      // 2) Run Gemini Vision verification + recyclable scan FIRST
+      const aiRes = await fetch("/api/gemini/analyze-pile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64: dataUrl, title }),
+      });
+      const aiData = await aiRes.json();
+
+      if (!aiRes.ok) {
+        setAiError(
+          aiData?.error || "Gemini AI scan failed. Please try another photo."
+        );
+        return;
+      }
+
+      const analysis: NonNullable<PileReport["aiAnalysis"]> = {
+        isGarbage: Boolean(aiData.isGarbage),
+        detectedSubject: aiData.detectedSubject,
+        summary: aiData.summary,
+        recyclableItems: aiData.recyclableItems || [],
+        totalEstimatedValuePkr: aiData.totalEstimatedValuePkr || 0,
+        hazardWarning: aiData.hazardWarning || undefined,
+      };
+      setAiResult(analysis);
+
+      // 3) Only upload to Cloudinary if the image actually contains garbage/waste
+      if (analysis.isGarbage) {
         const upRes = await fetch("/api/upload", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -89,31 +170,25 @@ export default function ReportPileClient() {
         });
         const upData = await upRes.json();
         setUploadedUrl(upData.url || dataUrl);
-
-        // 2) Run Gemini Vision recyclable scan
-        const aiRes = await fetch("/api/gemini/analyze-pile", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageBase64: dataUrl, title }),
-        });
-        const aiData = await aiRes.json();
-        setAiResult({
-          summary: aiData.summary,
-          recyclableItems: aiData.recyclableItems || [],
-          totalEstimatedValuePkr: aiData.totalEstimatedValuePkr || 0,
-          hazardWarning: aiData.hazardWarning || undefined,
-        });
-      } catch {
-        setFeedback("AI scan failed, you can still submit the report.");
-      } finally {
-        setAnalyzing(false);
       }
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      setAiError(
+        err instanceof Error
+          ? err.message
+          : "Network error during AI scan. Please retry."
+      );
+    } finally {
+      setAnalyzing(false);
+    }
   }
+
+  const isRejectedNonGarbage = aiResult?.isGarbage === false;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isRejectedNonGarbage) {
+      return;
+    }
     setSubmitting(true);
     setFeedback("");
 
@@ -139,7 +214,10 @@ export default function ReportPileClient() {
         setPhotoPreview("");
         setUploadedUrl("");
         setAiResult(null);
-        setFeedback("Report submitted! Volunteers & District Fleet can now see it.");
+        setAiError("");
+        setFeedback(
+          "Report submitted! Volunteers & District Fleet can now see it."
+        );
       }
     } finally {
       setSubmitting(false);
@@ -157,8 +235,9 @@ export default function ReportPileClient() {
               Report a Garbage Pile
             </h1>
             <p className="mt-1 text-sm text-[var(--sk-text-secondary)]">
-              Snap a photo + GPS pin. Gemini AI instantly spots recyclables and
-              routes the pile to nearby volunteers &amp; district trucks.
+              Snap a photo + GPS pin. Gemini AI verifies it&apos;s real waste,
+              spots recyclables, and routes it to volunteers &amp; district
+              trucks.
             </p>
           </div>
           <div className="flex gap-2">
@@ -178,7 +257,7 @@ export default function ReportPileClient() {
           <CardHeader>
             <CardTitle>Submit Pile Report</CardTitle>
             <CardDescription>
-              Photos are stored via Cloudinary and analyzed by Gemini Vision.
+              Photos are verified by Gemini Vision and stored via Cloudinary.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -190,11 +269,16 @@ export default function ReportPileClient() {
                 </label>
                 <label className="flex cursor-pointer flex-col items-center justify-center rounded-[var(--sk-radius-md)] border-2 border-dashed border-[var(--sk-border-hover)] bg-[var(--sk-mint-light)] p-5 text-center transition hover:border-[var(--sk-primary)]">
                   {photoPreview ? (
-                    <img
-                      src={photoPreview}
-                      alt="Uploaded pile preview"
-                      className="max-h-48 rounded-[var(--sk-radius-sm)] object-cover"
-                    />
+                    <div className="space-y-2">
+                      <img
+                        src={photoPreview}
+                        alt="Uploaded pile preview"
+                        className="mx-auto max-h-48 rounded-[var(--sk-radius-sm)] object-cover"
+                      />
+                      <span className="block text-[11px] font-medium text-[var(--sk-text-secondary)]">
+                        Click to replace photo
+                      </span>
+                    </div>
                   ) : (
                     <>
                       <Camera className="h-8 w-8 text-[var(--sk-primary)]" />
@@ -208,7 +292,7 @@ export default function ReportPileClient() {
                   )}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                     capture="environment"
                     onChange={handlePhotoChange}
                     className="hidden"
@@ -216,15 +300,51 @@ export default function ReportPileClient() {
                 </label>
               </div>
 
-              {/* Gemini AI Scan Result */}
+              {/* Loading */}
               {analyzing && (
                 <div className="flex items-center gap-2 rounded-[var(--sk-radius-md)] bg-[var(--sk-mint)] p-3 text-sm font-medium text-[var(--sk-primary)]">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Gemini AI is scanning recyclables in your photo...
+                  Gemini AI is verifying your photo...
                 </div>
               )}
 
-              {aiResult && !analyzing && (
+              {/* Honest Error Banner (never shows fake plastic/food data) */}
+              {aiError && !analyzing && (
+                <div className="flex items-start gap-2 rounded-[var(--sk-radius-md)] border border-[var(--sk-danger)] bg-[var(--sk-danger-bg)] p-4 text-xs text-[var(--sk-danger)]">
+                  <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <p className="font-bold">AI Scan Unavailable</p>
+                    <p className="mt-0.5">{aiError}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Rejected Non-Garbage Photo */}
+              {aiResult && aiResult.isGarbage === false && !analyzing && (
+                <div className="rounded-[var(--sk-radius-md)] border border-[var(--sk-danger)] bg-[var(--sk-danger-bg)] p-4 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[var(--sk-danger)]">
+                      <XCircle className="h-4 w-4" />
+                      Not a Garbage Pile
+                    </span>
+                    {aiResult.detectedSubject && (
+                      <Badge variant="danger">
+                        Detected: {aiResult.detectedSubject}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-[var(--sk-text)]">
+                    {aiResult.summary}
+                  </p>
+                  <p className="text-[11px] font-medium text-[var(--sk-danger)]">
+                    Please upload an actual photo of garbage, litter, or
+                    recyclable waste to submit a report.
+                  </p>
+                </div>
+              )}
+
+              {/* Verified Garbage Scan Result */}
+              {aiResult && aiResult.isGarbage !== false && !analyzing && (
                 <div className="rounded-[var(--sk-radius-md)] border border-[var(--sk-border-hover)] bg-[var(--sk-mint-light)] p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase text-[var(--sk-primary)]">
@@ -232,7 +352,8 @@ export default function ReportPileClient() {
                       Gemini AI Recyclable Scan
                     </span>
                     <Badge variant="success">
-                      Est. Rs. {aiResult.totalEstimatedValuePkr.toLocaleString()}
+                      Est. Rs.{" "}
+                      {aiResult.totalEstimatedValuePkr.toLocaleString()}
                     </Badge>
                   </div>
                   <p className="text-xs text-[var(--sk-text)]">
@@ -349,9 +470,13 @@ export default function ReportPileClient() {
               <Button
                 type="submit"
                 className="w-full"
-                disabled={submitting || analyzing}
+                disabled={submitting || analyzing || isRejectedNonGarbage}
               >
-                {submitting ? "Submitting Report..." : "Submit Garbage Report"}
+                {isRejectedNonGarbage
+                  ? "Upload a Valid Garbage Photo to Submit"
+                  : submitting
+                    ? "Submitting Report..."
+                    : "Submit Garbage Report"}
               </Button>
             </form>
           </CardContent>
