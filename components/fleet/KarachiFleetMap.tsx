@@ -1,15 +1,17 @@
 "use client";
 
-import { GarbageBox, Truck } from "@/lib/types";
+import { GarbageBox, PileReport, Truck } from "@/lib/types";
 import { DistrictRoute } from "./fleetData";
 
 interface KarachiFleetMapProps {
   trucks: Truck[];
   boxes: GarbageBox[];
   routes: DistrictRoute[];
+  piles?: PileReport[];
   selectedBoxId?: string | null;
   onSelectBox?: (box: GarbageBox) => void;
   onSelectTruck?: (truck: Truck) => void;
+  onSelectPile?: (pile: PileReport) => void;
 }
 
 const VIEW_WIDTH = 800;
@@ -55,13 +57,16 @@ export default function KarachiFleetMap({
   trucks,
   boxes,
   routes,
+  piles = [],
   selectedBoxId,
   onSelectBox,
   onSelectTruck,
+  onSelectPile,
 }: KarachiFleetMapProps) {
   const allPoints = [
     ...trucks.map((t) => ({ lat: t.currentLat, lng: t.currentLng })),
     ...boxes.map((b) => ({ lat: b.lat, lng: b.lng })),
+    ...piles.map((p) => ({ lat: p.lat, lng: p.lng })),
     ...routes.flatMap((r) => r.waypoints),
   ];
 
@@ -94,7 +99,7 @@ export default function KarachiFleetMap({
             Live Karachi GPS &amp; Geofence Map
           </h2>
           <p className="text-xs" style={{ color: "var(--sk-text-secondary)" }}>
-            Click any Garbage Box or Truck pin to inspect route telemetry
+            Click any Garbage Box, Citizen Pile, or Truck pin to inspect telemetry
           </p>
         </div>
 
@@ -127,6 +132,15 @@ export default function KarachiFleetMap({
             />
             Missed Alert
           </span>
+          {piles.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="h-2.5 w-2.5 rotate-45"
+                style={{ background: "var(--sk-amber)" }}
+              />
+              Citizen Pile
+            </span>
+          )}
         </div>
       </div>
 
@@ -180,6 +194,35 @@ export default function KarachiFleetMap({
                 strokeWidth={3}
                 strokeDasharray="6 4"
               />
+            );
+          })}
+
+          {/* Citizen-Reported Open Piles (from Person 1) */}
+          {piles.map((pile) => {
+            const { x, y } = projectPoint(pile.lat, pile.lng, bounds);
+            return (
+              <g
+                key={`pile-${pile.id}`}
+                className="cursor-pointer"
+                onClick={() => onSelectPile?.(pile)}
+              >
+                <polygon
+                  points={`${x},${y - 8} ${x + 8},${y} ${x},${y + 8} ${x - 8},${y}`}
+                  fill="var(--sk-amber)"
+                  stroke="#FFFFFF"
+                  strokeWidth={2}
+                />
+                <text
+                  x={x}
+                  y={y - 12}
+                  textAnchor="middle"
+                  fontSize="9"
+                  fontWeight="700"
+                  fill="var(--sk-warning)"
+                >
+                  PILE
+                </text>
+              </g>
             );
           })}
 

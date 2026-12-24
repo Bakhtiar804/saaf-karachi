@@ -1,9 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { KarachiDistrict } from "@/lib/types";
 import { getFleetStore, resetFleetRoute } from "../store";
 
+const FLEET_VIEW_ROLES = new Set([
+  "SUPER_ADMIN",
+  "ADMIN",
+  "MANAGER",
+  "LOADER",
+  "DRIVER",
+]);
+
+function isAllowedRole(role: string, allowed: Set<string>): boolean {
+  return allowed.has(role);
+}
+
 export async function GET(req: NextRequest) {
+  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+  if (!token) {
+    return NextResponse.json(
+      { error: "Authentication required. Please sign in first." },
+      { status: 401 }
+    );
+  }
+  const role = String(token.role || "CITIZEN");
+  if (!isAllowedRole(role, FLEET_VIEW_ROLES)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const store = getFleetStore();
   const truckId = req.nextUrl.searchParams.get("truckId");
   const district = req.nextUrl.searchParams.get("district");
@@ -142,6 +167,18 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+  if (!token) {
+    return NextResponse.json(
+      { error: "Authentication required. Please sign in first." },
+      { status: 401 }
+    );
+  }
+  const role = String(token.role || "CITIZEN");
+  if (!isAllowedRole(role, FLEET_VIEW_ROLES)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const body = await req.json();
   const { truckId, lat, lng, status, action } = body;
 

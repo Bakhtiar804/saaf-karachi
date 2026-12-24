@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState } from "react";
 import KarachiFleetMap from "@/components/fleet/KarachiFleetMap";
 import { DistrictRoute } from "@/components/fleet/fleetData";
@@ -9,16 +10,25 @@ import {
   KARACHI_DISTRICTS,
   KarachiDistrict,
   MissedBoxAlert,
+  PileReport,
   Truck,
 } from "@/lib/types";
 
 export default function FleetCommandPage() {
+  const { data: session } = useSession();
+  const sessionUser = session?.user as
+    | { name?: string | null; role?: string; district?: string }
+    | undefined;
+
   const [selectedDistrict, setSelectedDistrict] = useState<string>("All");
   const [trucks, setTrucks] = useState<Truck[]>([]);
   const [boxes, setBoxes] = useState<GarbageBox[]>([]);
   const [alerts, setAlerts] = useState<MissedBoxAlert[]>([]);
   const [routes, setRoutes] = useState<DistrictRoute[]>([]);
+  const [openPiles, setOpenPiles] = useState<PileReport[]>([]);
   const [selectedBox, setSelectedBox] = useState<GarbageBox | null>(null);
+  const [dispatchingPileId, setDispatchingPileId] = useState<string | null>(null);
+  const [dispatchNotice, setDispatchNotice] = useState<string>("");
   const [loading, setLoading] = useState(true);
 
   // Pin New Box Modal / Inline Form State
@@ -31,15 +41,28 @@ export default function FleetCommandPage() {
 
   const fetchFleetData = useCallback(async () => {
     try {
-      const res = await fetch(
-        `/api/fleet/route?district=${encodeURIComponent(selectedDistrict)}`
-      );
-      if (!res.ok) return;
-      const data = await res.json();
-      setTrucks(data.trucks || []);
-      setBoxes(data.boxes || []);
-      setAlerts(data.alerts || []);
-      setRoutes(data.routes || []);
+      const [fleetRes, pilesRes] = await Promise.all([
+        fetch(`/api/fleet/route?district=${encodeURIComponent(selectedDistrict)}`),
+        fetch("/api/piles"),
+      ]);
+      if (fleetRes.ok) {
+        const data = await fleetRes.json();
+        setTrucks(data.trucks || []);
+        setBoxes(data.boxes || []);
+        setAlerts(data.alerts || []);
+        setRoutes(data.routes || []);
+      }
+      if (pilesRes.ok) {
+        const pData = await pilesRes.json();
+        const allPiles: PileReport[] = pData.piles || [];
+        setOpenPiles(
+          allPiles.filter(
+            (p) =>
+              p.status !== "cleaned" &&
+              (selectedDistrict === "All" || p.district === selectedDistrict)
+          )
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -86,6 +109,33 @@ export default function FleetCommandPage() {
     }
   }
 
+  async function handleDispatchPileAsBox(pile: PileReport) {
+    setDispatchingPileId(pile.id);
+    setDispatchNotice("");
+    try {
+      const code = `PIL-${pile.district.slice(0, 1).toUpperCase()}-${String(Date.now()).slice(-3)}`;
+      const res = await fetch("/api/fleet/boxes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code,
+          label: pile.title,
+          district: pile.district,
+          lat: pile.lat,
+          lng: pile.lng,
+          geofenceRadiusMeters: 80,
+          fillPercent: 90,
+        }),
+      });
+      if (res.ok) {
+        setDispatchNotice(`Pinned "${pile.title}" as route box ${code} in District ${pile.district}.`);
+        await fetchFleetData();
+      }
+    } finally {
+      setDispatchingPileId(null);
+    }
+  }
+
   const activeAlerts = alerts.filter((a) => !a.acknowledged);
   const collectedCount = boxes.filter((b) => b.status === "collected").length;
   const routeCompletion =
@@ -97,9 +147,16 @@ export default function FleetCommandPage() {
       <section className="sk-card sk-card--mint p-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <span className="sk-badge sk-badge--new">
-              District Command • Live Fleet OS
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="sk-badge sk-badge--new">
+                District Command • Live Fleet OS
+              </span>
+              {sessionUser?.name && (
+                <span className="sk-badge sk-badge--info">
+                  {sessionUser.name} ({sessionUser.role || "MANAGER"})
+                </span>
+              )}
+            </div>
             <h1
               className="mt-2 text-2xl font-bold tracking-tight"
               style={{ color: "var(--sk-forest)" }}
@@ -111,11 +168,23 @@ export default function FleetCommandPage() {
               style={{ color: "var(--sk-text-secondary)" }}
             >
               Track every garbage truck by district, monitor pinned garbage
-              boxes, and receive instant geofence missed-box alerts.
+              boxes, and dispatch to {openPiles.length} open citizen pile(s).
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {sessionUser?.district && selectedDistrict !== sessionUser.district && (
+              <button
+                type="button"
+                onClick={() => setSelectedDistrict(sessionUser.district!)}
+                className="sk-btn sk-btn--secondary text-sm"
+              >
+                My District ({sessionUser.district})
+              </button>
+            )}
+            <Link href="/team" className="sk-btn sk-btn--secondary text-sm">
+              Manage Loaders
+            </Link>
             <button
               type="button"
               onClick={() => setShowAddBox((prev) => !prev)}
@@ -335,6 +404,7 @@ export default function FleetCommandPage() {
       <KarachiFleetMap
         trucks={trucks}
         boxes={boxes}
+        piles={openPiles}
         routes={
           selectedDistrict === "All"
             ? routes
@@ -343,6 +413,19 @@ export default function FleetCommandPage() {
         selectedBoxId={selectedBox?.id}
         onSelectBox={(box) => setSelectedBox(box)}
       />
+
+      {dispatchNotice && (
+        <div
+          className="sk-card p-3.5 text-sm font-medium"
+          style={{
+            background: "var(--sk-success-bg)",
+            color: "var(--sk-success)",
+            borderColor: "var(--sk-success)",
+          }}
+        >
+          {dispatchNotice}
+        </div>
+      )}
 
       {selectedBox && (
         <div className="sk-card flex flex-wrap items-center justify-between gap-3 p-4">
@@ -490,6 +573,102 @@ export default function FleetCommandPage() {
             })}
           </ul>
         </div>
+      </section>
+
+      {/* Citizen-Reported Open Piles Queue (from Person 1) */}
+      <section className="sk-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2
+              className="text-base font-semibold"
+              style={{ color: "var(--sk-forest)" }}
+            >
+              Citizen-Reported Piles Queue ({openPiles.length})
+            </h2>
+            <p
+              className="text-xs"
+              style={{ color: "var(--sk-text-secondary)" }}
+            >
+              Live feed from Citizen Portal (/report). Pin any pile onto a
+              district truck route as a tracked collection stop.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link href="/volunteer" className="sk-btn sk-btn--outline text-xs">
+              Volunteer Feed
+            </Link>
+            <Link href="/report" className="sk-btn sk-btn--secondary text-xs">
+              Report Pile
+            </Link>
+          </div>
+        </div>
+
+        {openPiles.length === 0 ? (
+          <p
+            className="mt-3 text-sm"
+            style={{ color: "var(--sk-text-secondary)" }}
+          >
+            No uncleaned citizen piles in this district.
+          </p>
+        ) : (
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {openPiles.map((pile) => (
+              <div
+                key={pile.id}
+                className="flex flex-col justify-between gap-3 rounded-xl p-4 sm:flex-row sm:items-center"
+                style={{
+                  background: "var(--sk-surface-muted)",
+                  border: "1px solid var(--sk-border)",
+                }}
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`sk-badge ${
+                        pile.status === "claimed"
+                          ? "sk-badge--info"
+                          : "sk-badge--warning"
+                      }`}
+                    >
+                      {pile.status}
+                    </span>
+                    <span
+                      className="text-xs font-medium"
+                      style={{ color: "var(--sk-text-secondary)" }}
+                    >
+                      District {pile.district}
+                    </span>
+                    {pile.aiAnalysis && (
+                      <span className="sk-badge sk-badge--success">
+                        AI Est. Rs.{" "}
+                        {pile.aiAnalysis.totalEstimatedValuePkr.toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-1.5 text-sm font-semibold">{pile.title}</h3>
+                  <p
+                    className="text-xs"
+                    style={{ color: "var(--sk-text-secondary)" }}
+                  >
+                    GPS: {pile.lat.toFixed(4)}, {pile.lng.toFixed(4)}
+                    {pile.claimedBy ? ` • Claimed by ${pile.claimedBy}` : ""}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={dispatchingPileId === pile.id}
+                  onClick={() => handleDispatchPileAsBox(pile)}
+                  className="sk-btn sk-btn--primary shrink-0 text-xs"
+                >
+                  {dispatchingPileId === pile.id
+                    ? "Pinning..."
+                    : "Dispatch as Box"}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

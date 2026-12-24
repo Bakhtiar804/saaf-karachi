@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DistrictRoute,
@@ -46,6 +47,16 @@ function playAlertBeep() {
 }
 
 export default function DriverPortalPage() {
+  const { data: session } = useSession();
+  const sessionUser = session?.user as
+    | { name?: string | null; role?: string; district?: string }
+    | undefined;
+  const userRole = String(sessionUser?.role || "LOADER");
+  const canViewFleetCommand =
+    userRole === "SUPER_ADMIN" ||
+    userRole === "ADMIN" ||
+    userRole === "MANAGER";
+
   const [selectedTruckId, setSelectedTruckId] = useState("trk-01");
   const [trucks, setTrucks] = useState<Truck[]>([]);
   const [truck, setTruck] = useState<Truck | null>(null);
@@ -281,9 +292,16 @@ export default function DriverPortalPage() {
       <section className="sk-card sk-card--mint p-5">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <span className="sk-badge sk-badge--new">
-              Driver Portal • Mobile Route Checklist
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="sk-badge sk-badge--new">
+                Driver Portal • Mobile Route Checklist
+              </span>
+              {sessionUser?.name && (
+                <span className="sk-badge sk-badge--info">
+                  {sessionUser.name} ({sessionUser.role || "LOADER"})
+                </span>
+              )}
+            </div>
             <h1
               className="mt-2 text-xl font-bold sm:text-2xl"
               style={{ color: "var(--sk-forest)" }}
@@ -301,9 +319,16 @@ export default function DriverPortalPage() {
             )}
           </div>
 
-          <Link href="/fleet" className="sk-btn sk-btn--outline text-xs">
-            View Fleet Command
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/heat" className="sk-btn sk-btn--secondary text-xs">
+              Heat &amp; Water Map
+            </Link>
+            {canViewFleetCommand && (
+              <Link href="/fleet" className="sk-btn sk-btn--outline text-xs">
+                View Fleet Command
+              </Link>
+            )}
+          </div>
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">

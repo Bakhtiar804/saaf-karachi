@@ -1,9 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { KarachiDistrict } from "@/lib/types";
 import { getFleetStore } from "../store";
 
+const MANAGER_ROLES = new Set(["SUPER_ADMIN", "ADMIN", "MANAGER"]);
+
 export async function POST(req: NextRequest) {
+  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+  if (!token) {
+    return NextResponse.json(
+      { error: "Authentication required. Please sign in first." },
+      { status: 401 }
+    );
+  }
+  const role = String(token.role || "CITIZEN");
+  if (!MANAGER_ROLES.has(role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const body = await req.json();
   const {
     code,
