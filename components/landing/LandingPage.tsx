@@ -114,13 +114,13 @@ export default function LandingPage() {
   const loggedInUser = session?.user as { role?: string } | undefined;
   const userRole = String(loggedInUser?.role || "");
   const dashboardHref =
-    userRole === "SUPER_ADMIN" ||
-    userRole === "ADMIN" ||
-    userRole === "MANAGER"
-      ? "/fleet"
-      : userRole === "LOADER" || userRole === "DRIVER"
-        ? "/driver"
-        : "/report";
+    userRole === "SUPER_ADMIN" || userRole === "ADMIN"
+      ? "/admin"
+      : userRole === "MANAGER"
+        ? "/fleet"
+        : userRole === "LOADER" || userRole === "DRIVER"
+          ? "/driver"
+          : "/report";
 
   const streamBreakdown = HUB_STREAMS.map((s) => {
     const streamTons = tons * s.share;

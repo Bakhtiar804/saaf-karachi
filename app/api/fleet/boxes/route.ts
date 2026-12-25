@@ -30,19 +30,19 @@ export async function POST(req: NextRequest) {
     geofenceRadiusMeters = 80,
     fillPercent = 75,
   } = body as {
-    code: string;
+    code?: string;
     label: string;
     district: KarachiDistrict;
     routeId?: string;
-    lat: number;
-    lng: number;
+    lat?: number;
+    lng?: number;
     geofenceRadiusMeters?: number;
     fillPercent?: number;
   };
 
-  if (!code || !label || !district) {
+  if (!label || !district) {
     return NextResponse.json(
-      { error: "code, label, and district are required" },
+      { error: "label and district are required" },
       { status: 400 }
     );
   }
@@ -53,7 +53,11 @@ export async function POST(req: NextRequest) {
     store.routes.find((r) => r.district === district) ||
     store.routes[0];
 
-  const normalizedCode = code.trim().toUpperCase();
+  const districtInitial = district.slice(0, 1).toUpperCase();
+  const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+  const normalizedCode = code?.trim()
+    ? code.trim().toUpperCase()
+    : `PIN-${districtInitial}-${randomSuffix}`;
   const resolvedLat = Number(lat) || matchedRoute.waypoints[1]?.lat || 24.86;
   const resolvedLng = Number(lng) || matchedRoute.waypoints[1]?.lng || 67.03;
 

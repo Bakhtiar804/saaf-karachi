@@ -39,7 +39,7 @@ const MANAGER_LINKS = [
 ];
 
 const SUPER_ADMIN_LINKS = [
-  ...CITIZEN_LINKS,
+  { href: "/admin", label: "Overview", group: "Admin" },
   { href: "/fleet", label: "Fleet", group: "Ops" },
   { href: "/driver", label: "Driver", group: "Ops" },
   { href: "/hub", label: "AI Hub", group: "Hub" },
@@ -61,11 +61,13 @@ export default function Navbar() {
   const isManager = role === "MANAGER";
   const isLoader = role === "LOADER" || role === "DRIVER";
 
-  const dashboardHref = isSuperAdmin || isManager
-    ? "/fleet"
-    : isLoader
-      ? "/driver"
-      : "/report";
+  const dashboardHref = isSuperAdmin
+    ? "/admin"
+    : isManager
+      ? "/fleet"
+      : isLoader
+        ? "/driver"
+        : "/report";
 
   const appLinks = isSuperAdmin
     ? SUPER_ADMIN_LINKS

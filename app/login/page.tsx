@@ -72,7 +72,9 @@ function LoginFormInner() {
       const sessionData = await sessionRes.json();
       const role = String(sessionData?.user?.role || "CITIZEN");
 
-      if (role === "SUPER_ADMIN" || role === "ADMIN" || role === "MANAGER") {
+      if (role === "SUPER_ADMIN" || role === "ADMIN") {
+        router.push("/admin");
+      } else if (role === "MANAGER") {
         router.push("/fleet");
       } else if (role === "LOADER" || role === "DRIVER") {
         router.push("/driver");

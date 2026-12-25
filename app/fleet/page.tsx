@@ -36,11 +36,13 @@ export default function FleetCommandPage() {
 
   // Pin New Box Modal / Inline Form State
   const [showAddBox, setShowAddBox] = useState(false);
-  const [newCode, setNewCode] = useState("");
   const [newLabel, setNewLabel] = useState("");
   const [newDistrict, setNewDistrict] = useState<KarachiDistrict>("South");
+  const [newLat, setNewLat] = useState("");
+  const [newLng, setNewLng] = useState("");
   const [newRadius, setNewRadius] = useState(80);
   const [submittingBox, setSubmittingBox] = useState(false);
+  const [pinGpsStatus, setPinGpsStatus] = useState("");
 
   const fetchFleetData = useCallback(async () => {
     try {
@@ -88,28 +90,49 @@ export default function FleetCommandPage() {
 
   async function handlePinNewBox(e: React.FormEvent) {
     e.preventDefault();
-    if (!newCode.trim() || !newLabel.trim()) return;
+    if (!newLabel.trim()) return;
     setSubmittingBox(true);
     try {
       const res = await fetch("/api/fleet/boxes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          code: newCode,
           label: newLabel,
           district: newDistrict,
+          lat: newLat ? Number(newLat) : undefined,
+          lng: newLng ? Number(newLng) : undefined,
           geofenceRadiusMeters: newRadius,
         }),
       });
       if (res.ok) {
-        setNewCode("");
         setNewLabel("");
+        setNewLat("");
+        setNewLng("");
+        setPinGpsStatus("");
         setShowAddBox(false);
         await fetchFleetData();
       }
     } finally {
       setSubmittingBox(false);
     }
+  }
+
+  function handleDetectBoxGps() {
+    if (!navigator.geolocation) {
+      setPinGpsStatus("Geolocation not supported in this browser.");
+      return;
+    }
+    setPinGpsStatus("Detecting GPS...");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setNewLat(pos.coords.latitude.toFixed(5));
+        setNewLng(pos.coords.longitude.toFixed(5));
+        setPinGpsStatus("GPS pinned!");
+      },
+      () => {
+        setPinGpsStatus("Could not access GPS; route default will be used.");
+      }
+    );
   }
 
   async function handleDispatchPileAsBox(pile: PileReport) {
@@ -176,28 +199,37 @@ export default function FleetCommandPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {hasSpecificDistrict &&
               selectedDistrict !== sessionUser?.district && (
                 <button
                   type="button"
                   onClick={() => setSelectedDistrict(sessionUser!.district!)}
-                  className="sk-btn sk-btn--secondary text-sm"
+                  className="sk-btn sk-btn--outline whitespace-nowrap text-xs sm:text-sm"
                 >
                   My District ({sessionUser!.district})
                 </button>
               )}
-            <Link href="/team" className="sk-btn sk-btn--secondary text-sm">
-              Manage Loaders
+            <Link
+              href="/team"
+              className="sk-btn sk-btn--outline whitespace-nowrap text-xs sm:text-sm"
+            >
+              {sessionUser?.role === "SUPER_ADMIN" ||
+              sessionUser?.role === "ADMIN"
+                ? "Manage Team"
+                : "Manage Loaders"}
             </Link>
             <button
               type="button"
               onClick={() => setShowAddBox((prev) => !prev)}
-              className="sk-btn sk-btn--outline text-sm"
+              className="sk-btn sk-btn--outline whitespace-nowrap text-xs sm:text-sm"
             >
               {showAddBox ? "Close Box Form" : "+ Pin Garbage Box"}
             </button>
-            <Link href="/driver" className="sk-btn sk-btn--primary text-sm">
+            <Link
+              href="/driver"
+              className="sk-btn sk-btn--primary whitespace-nowrap text-xs sm:text-sm"
+            >
               Open Driver Portal
             </Link>
           </div>
@@ -234,24 +266,34 @@ export default function FleetCommandPage() {
       {/* Pin New Garbage Box Form */}
       {showAddBox && (
         <form onSubmit={handlePinNewBox} className="sk-card p-5">
-          <h2 className="text-base font-semibold" style={{ color: "var(--sk-forest)" }}>
-            Pin New Garbage Box to District Route
-          </h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <label className="mb-1 block text-xs font-medium">Box Code</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. KHI-S-105"
-                value={newCode}
-                onChange={(e) => setNewCode(e.target.value)}
-                className="sk-field text-sm"
-              />
+              <h2
+                className="text-base font-semibold"
+                style={{ color: "var(--sk-forest)" }}
+              >
+                Pin New Garbage Point to District Route
+              </h2>
+              <p
+                className="text-xs"
+                style={{ color: "var(--sk-text-secondary)" }}
+              >
+                No box ID needed — pin by location name &amp; GPS (or dispatch
+                directly from citizen photo reports).
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={handleDetectBoxGps}
+              className="sk-btn sk-btn--outline min-h-9 px-3 text-xs"
+            >
+              Use Current GPS
+            </button>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-4">
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-medium">
-                Location Label
+                Location / Landmark
               </label>
               <input
                 type="text"
@@ -276,26 +318,60 @@ export default function FleetCommandPage() {
                 ))}
               </select>
             </div>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs">
-              <label className="font-medium">Geofence Radius (m):</label>
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                Geofence Radius (m)
+              </label>
               <input
                 type="number"
                 min={30}
                 max={200}
                 value={newRadius}
                 onChange={(e) => setNewRadius(Number(e.target.value))}
-                className="sk-field w-24 text-sm"
+                className="sk-field text-sm"
               />
             </div>
-            <button
-              type="submit"
-              disabled={submittingBox}
-              className="sk-btn sk-btn--primary text-sm"
-            >
-              {submittingBox ? "Pinning..." : "Save Pinned Box"}
-            </button>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-4 sm:items-end">
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                Latitude (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. 24.8315"
+                value={newLat}
+                onChange={(e) => setNewLat(e.target.value)}
+                className="sk-field text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                Longitude (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. 67.0338"
+                value={newLng}
+                onChange={(e) => setNewLng(e.target.value)}
+                className="sk-field text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2 flex items-center justify-between gap-3">
+              <span
+                className="text-xs"
+                style={{ color: "var(--sk-text-secondary)" }}
+              >
+                {pinGpsStatus || "Tracking ID is auto-generated automatically."}
+              </span>
+              <button
+                type="submit"
+                disabled={submittingBox}
+                className="sk-btn sk-btn--primary whitespace-nowrap text-sm"
+              >
+                {submittingBox ? "Pinning..." : "Save Pinned Point"}
+              </button>
+            </div>
           </div>
         </form>
       )}

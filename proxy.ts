@@ -5,6 +5,7 @@ import { getToken } from "next-auth/jwt";
 const ANY_AUTH_PREFIXES = ["/report", "/volunteer", "/heat"];
 const LOADER_OR_ABOVE_PREFIXES = ["/driver"];
 const MANAGER_OR_ADMIN_PREFIXES = ["/fleet", "/hub", "/marketplace", "/team"];
+const SUPER_ADMIN_ONLY_PREFIXES = ["/admin"];
 
 function matchesPrefix(pathname: string, prefixes: string[]) {
   return prefixes.some(
@@ -13,7 +14,10 @@ function matchesPrefix(pathname: string, prefixes: string[]) {
 }
 
 function getHomeForRole(role: string): string {
-  if (role === "SUPER_ADMIN" || role === "ADMIN" || role === "MANAGER") {
+  if (role === "SUPER_ADMIN" || role === "ADMIN") {
+    return "/admin";
+  }
+  if (role === "MANAGER") {
     return "/fleet";
   }
   if (role === "LOADER" || role === "DRIVER") {
@@ -29,6 +33,7 @@ export async function proxy(request: NextRequest) {
   const isAnyAuthPage = matchesPrefix(pathname, ANY_AUTH_PREFIXES);
   const isLoaderPage = matchesPrefix(pathname, LOADER_OR_ABOVE_PREFIXES);
   const isManagerPage = matchesPrefix(pathname, MANAGER_OR_ADMIN_PREFIXES);
+  const isSuperAdminPage = matchesPrefix(pathname, SUPER_ADMIN_ONLY_PREFIXES);
   const isProtectedApi =
     (pathname.startsWith("/api/piles") && request.method !== "GET") ||
     (pathname.startsWith("/api/heat-points") && request.method !== "GET") ||
@@ -41,6 +46,7 @@ export async function proxy(request: NextRequest) {
     !isAnyAuthPage &&
     !isLoaderPage &&
     !isManagerPage &&
+    !isSuperAdminPage &&
     !isProtectedApi
   ) {
     return NextResponse.next();
@@ -83,6 +89,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  if (isSuperAdminPage && !isSuperAdmin) {
+    const dest = new URL(getHomeForRole(role), request.url);
+    dest.searchParams.set("access", "restricted");
+    return NextResponse.redirect(dest);
+  }
+
   if (isManagerPage && !isSuperAdmin && !isManager) {
     const dest = new URL(getHomeForRole(role), request.url);
     dest.searchParams.set("access", "restricted");
@@ -101,6 +113,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/login",
+    "/admin/:path*",
     "/report/:path*",
     "/volunteer/:path*",
     "/heat/:path*",
