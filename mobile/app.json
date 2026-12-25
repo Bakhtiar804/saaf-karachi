@@ -1,0 +1,74 @@
+{
+  "expo": {
+    "name": "Saaf Karachi",
+    "slug": "saaf-karachi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "saafkarachi",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.saafkarachi.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Saaf Karachi uses the camera to photograph garbage piles and clean-up verification.",
+        "NSLocationWhenInUseUsageDescription": "Saaf Karachi uses your location to tag garbage reports, find nearby water/shade points, and track collection routes."
+      }
+    },
+    "android": {
+      "package": "com.saafkarachi.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#087C55",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "VIBRATE"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-audio",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Saaf Karachi uses GPS to detect your district, show nearby Sabeels, and monitor truck route geofences."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Saaf Karachi uses the camera to report garbage piles and verify clean-ups."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Saaf Karachi lets you pick before/after clean-up photos."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "buildArchs": [
+              "arm64-v8a"
+            ]
+          }
+        }
+      ],
+      "expo-font",
+      "expo-asset"
+    ]
+  }
+}

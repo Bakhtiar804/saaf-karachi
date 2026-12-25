@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  passwordHash  String?
+  provider      String   @default("EMAIL") // EMAIL | GOOGLE | FACEBOOK
+  role          String   @default("CITIZEN") // CITIZEN | DRIVER
+  emailVerified Boolean  @default(false)
+  truckId       String?
+  district      String   @default("Karachi South")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model GarbagePile {
+  id                 String   @id @default(cuid())
+  title              String
+  district           String
+  lat                Float
+  lng                Float
+  photoUrl           String
+  afterPhotoUrl      String?
+  status             String   @default("OPEN") // OPEN | CLAIMED | CLEANED
+  recyclables        String[]
+  estValuePkr        Int      @default(0)
+  aiSummary          String
+  reportedBy         String?
+  claimedBy          String?
+  civicPointsAwarded Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model HeatPoint {
+  id       String  @id @default(cuid())
+  name     String
+  type     String  // WATER | SHADE
+  category String  // Sabeel | Park | Mosque | Shelter
+  district String
+  lat      Float
+  lng      Float
+  isOpen   Boolean @default(true)
+  notes    String?
+}
+
+model GarbageBox {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  label      String
+  district   String
+  truckId    String
+  lat        Float
+  lng        Float
+  status     String   @default("PENDING") // PENDING | COLLECTED | SKIPPED | MISSED
+  skipReason String?
+  updatedAt  DateTime @updatedAt
+}
+
+model BoxEvent {
+  id        String   @id @default(cuid())
+  truckId   String
+  boxId     String
+  boxCode   String
+  eventType String   // COLLECTED | SKIPPED | MISSED_ALERT
+  reason    String?
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now())
+}
