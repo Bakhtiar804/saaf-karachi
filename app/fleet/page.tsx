@@ -572,6 +572,7 @@ export default function FleetCommandPage() {
         trucks={trucks}
         boxes={boxes}
         piles={openPiles}
+        activeDistrict={selectedDistrict}
         routes={
           selectedDistrict === "All"
             ? routes
