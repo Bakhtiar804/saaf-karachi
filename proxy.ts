@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 
 const ANY_AUTH_PREFIXES = ["/report", "/volunteer", "/heat"];
-const LOADER_OR_ABOVE_PREFIXES = ["/driver"];
+const LOADER_OR_ABOVE_PREFIXES = ["/driver", "/daily-collection"];
 const MANAGER_OR_ADMIN_PREFIXES = ["/fleet", "/hub", "/marketplace", "/team"];
 const SUPER_ADMIN_ONLY_PREFIXES = ["/admin"];
 
@@ -39,7 +39,8 @@ export async function proxy(request: NextRequest) {
     (pathname.startsWith("/api/heat-points") && request.method !== "GET") ||
     pathname.startsWith("/api/upload") ||
     pathname.startsWith("/api/gemini") ||
-    pathname.startsWith("/api/admin");
+    pathname.startsWith("/api/admin") ||
+    pathname.startsWith("/api/daily-collections");
 
   if (
     !isLoginPage &&
@@ -119,10 +120,12 @@ export const config = {
     "/heat/:path*",
     "/fleet/:path*",
     "/driver/:path*",
+    "/daily-collection/:path*",
     "/hub/:path*",
     "/marketplace/:path*",
     "/team/:path*",
     "/api/admin/:path*",
+    "/api/daily-collections/:path*",
     "/api/piles/:path*",
     "/api/heat-points/:path*",
     "/api/upload/:path*",

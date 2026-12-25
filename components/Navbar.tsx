@@ -27,12 +27,14 @@ const CITIZEN_LINKS = [
 
 const LOADER_LINKS = [
   { href: "/driver", label: "Loader / Driver", group: "Field Ops" },
+  { href: "/daily-collection", label: "Daily Boxes", group: "Field Ops" },
   { href: "/heat", label: "Heat & Shade", group: "Safety" },
 ];
 
 const MANAGER_LINKS = [
   { href: "/fleet", label: "Fleet", group: "Ops" },
   { href: "/driver", label: "Driver", group: "Ops" },
+  { href: "/daily-collection", label: "Daily Boxes", group: "Ops" },
   { href: "/hub", label: "AI Hub", group: "Hub" },
   { href: "/marketplace", label: "B2B", group: "Hub" },
   { href: "/team", label: "Loaders", group: "Team" },
@@ -42,6 +44,7 @@ const SUPER_ADMIN_LINKS = [
   { href: "/admin", label: "Overview", group: "Admin" },
   { href: "/fleet", label: "Fleet", group: "Ops" },
   { href: "/driver", label: "Driver", group: "Ops" },
+  { href: "/daily-collection", label: "Daily Boxes", group: "Ops" },
   { href: "/hub", label: "AI Hub", group: "Hub" },
   { href: "/marketplace", label: "B2B", group: "Hub" },
   { href: "/team", label: "Team", group: "Admin" },

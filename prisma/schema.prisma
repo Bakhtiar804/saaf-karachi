@@ -130,3 +130,21 @@ model OfftakeContract {
   status               String   @default("active") // active | settled | pending
   createdAt            DateTime @default(now())
 }
+
+model DailyBoxCollection {
+  id             String   @id @default(cuid())
+  district       String
+  roadName       String
+  targetBoxes    Int      @default(10)
+  collectedCount Int      @default(0)
+  photoUrls      Json     @default("[]")
+  notes          String?
+  lat            Float?
+  lng            Float?
+  status         String   @default("in_progress") // in_progress | completed
+  collectionDate String   // YYYY-MM-DD
+  loaderId       String?
+  loaderName     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
