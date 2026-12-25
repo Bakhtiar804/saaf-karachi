@@ -154,7 +154,7 @@ export default function FleetCommandPage() {
         }),
       });
       if (res.ok) {
-        setDispatchNotice(`Pinned "${pile.title}" as route box ${code} in District ${pile.district}.`);
+        setDispatchNotice(`Assigned "${pile.title}" to District ${pile.district} truck route (${code}).`);
         await fetchFleetData();
       }
     } finally {
@@ -375,6 +375,92 @@ export default function FleetCommandPage() {
           </div>
         </form>
       )}
+
+      {/* Incoming Citizen Reports Queue (Top Priority for Managers) */}
+      <section className="sk-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2
+              className="text-base font-semibold"
+              style={{ color: "var(--sk-forest)" }}
+            >
+              Incoming Citizen Reports ({openPiles.length})
+            </h2>
+            <p
+              className="text-xs"
+              style={{ color: "var(--sk-text-secondary)" }}
+            >
+              Live garbage reports from citizens. Assign any report directly to
+              a district truck&apos;s pickup route.
+            </p>
+          </div>
+        </div>
+
+        {openPiles.length === 0 ? (
+          <p
+            className="mt-3 text-sm"
+            style={{ color: "var(--sk-text-secondary)" }}
+          >
+            All clear — no pending citizen reports in this district.
+          </p>
+        ) : (
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {openPiles.map((pile) => (
+              <div
+                key={pile.id}
+                className="flex flex-col justify-between gap-3 rounded-xl p-4 sm:flex-row sm:items-center"
+                style={{
+                  background: "var(--sk-surface-muted)",
+                  border: "1px solid var(--sk-border)",
+                }}
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`sk-badge ${
+                        pile.status === "claimed"
+                          ? "sk-badge--info"
+                          : "sk-badge--warning"
+                      }`}
+                    >
+                      {pile.status}
+                    </span>
+                    <span
+                      className="text-xs font-medium"
+                      style={{ color: "var(--sk-text-secondary)" }}
+                    >
+                      District {pile.district}
+                    </span>
+                    {pile.aiAnalysis && (
+                      <span className="sk-badge sk-badge--success">
+                        AI Verified
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-1.5 text-sm font-semibold">{pile.title}</h3>
+                  <p
+                    className="text-xs"
+                    style={{ color: "var(--sk-text-secondary)" }}
+                  >
+                    GPS: {pile.lat.toFixed(4)}, {pile.lng.toFixed(4)}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={dispatchingPileId === pile.id}
+                  onClick={() => handleDispatchPileAsBox(pile)}
+                  className="sk-btn sk-btn--primary shrink-0 whitespace-nowrap text-xs"
+                >
+                  {dispatchingPileId === pile.id
+                    ? "Assigning..."
+                    : "Assign to Truck Route"}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* KPI Summary Row */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -654,102 +740,6 @@ export default function FleetCommandPage() {
             })}
           </ul>
         </div>
-      </section>
-
-      {/* Citizen-Reported Open Piles Queue (from Person 1) */}
-      <section className="sk-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2
-              className="text-base font-semibold"
-              style={{ color: "var(--sk-forest)" }}
-            >
-              Citizen-Reported Piles Queue ({openPiles.length})
-            </h2>
-            <p
-              className="text-xs"
-              style={{ color: "var(--sk-text-secondary)" }}
-            >
-              Live feed from Citizen Portal (/report). Pin any pile onto a
-              district truck route as a tracked collection stop.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link href="/volunteer" className="sk-btn sk-btn--outline text-xs">
-              Volunteer Feed
-            </Link>
-            <Link href="/report" className="sk-btn sk-btn--secondary text-xs">
-              Report Pile
-            </Link>
-          </div>
-        </div>
-
-        {openPiles.length === 0 ? (
-          <p
-            className="mt-3 text-sm"
-            style={{ color: "var(--sk-text-secondary)" }}
-          >
-            No uncleaned citizen piles in this district.
-          </p>
-        ) : (
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {openPiles.map((pile) => (
-              <div
-                key={pile.id}
-                className="flex flex-col justify-between gap-3 rounded-xl p-4 sm:flex-row sm:items-center"
-                style={{
-                  background: "var(--sk-surface-muted)",
-                  border: "1px solid var(--sk-border)",
-                }}
-              >
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`sk-badge ${
-                        pile.status === "claimed"
-                          ? "sk-badge--info"
-                          : "sk-badge--warning"
-                      }`}
-                    >
-                      {pile.status}
-                    </span>
-                    <span
-                      className="text-xs font-medium"
-                      style={{ color: "var(--sk-text-secondary)" }}
-                    >
-                      District {pile.district}
-                    </span>
-                    {pile.aiAnalysis && (
-                      <span className="sk-badge sk-badge--success">
-                        AI Est. Rs.{" "}
-                        {pile.aiAnalysis.totalEstimatedValuePkr.toLocaleString()}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="mt-1.5 text-sm font-semibold">{pile.title}</h3>
-                  <p
-                    className="text-xs"
-                    style={{ color: "var(--sk-text-secondary)" }}
-                  >
-                    GPS: {pile.lat.toFixed(4)}, {pile.lng.toFixed(4)}
-                    {pile.claimedBy ? ` • Claimed by ${pile.claimedBy}` : ""}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={dispatchingPileId === pile.id}
-                  onClick={() => handleDispatchPileAsBox(pile)}
-                  className="sk-btn sk-btn--primary shrink-0 text-xs"
-                >
-                  {dispatchingPileId === pile.id
-                    ? "Pinning..."
-                    : "Dispatch as Box"}
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
       </section>
     </div>
   );
