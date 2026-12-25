@@ -42,6 +42,7 @@ export interface PileReport {
   afterPhotoUrl?: string;
   status: PileStatus;
   reportedAt: string;
+  claimedById?: string;
   claimedBy?: string;
   aiAnalysis?: {
     isGarbage?: boolean;

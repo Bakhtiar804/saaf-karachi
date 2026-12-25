@@ -33,6 +33,7 @@ export async function GET() {
           afterPhotoUrl: r.afterPhotoUrl ?? undefined,
           status: r.status as PileReport["status"],
           reportedAt: r.reportedAt.toISOString(),
+          claimedById: r.claimedById ?? undefined,
           claimedBy: r.claimedName ?? undefined,
           aiAnalysis: r.aiSummary
             ? {

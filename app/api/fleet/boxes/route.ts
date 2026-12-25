@@ -87,27 +87,49 @@ export async function POST(req: NextRequest) {
           .catch((e) => console.error("Pile assign update skipped:", e));
       }
 
-      const created = await prisma.garbageBox.create({
-        data: {
-          code: normalizedCode,
+      // Avoid creating duplicate pending stops when reassigning the same report
+      const existingBox = await prisma.garbageBox.findFirst({
+        where: {
           label: label.trim(),
           district,
-          routeId: matchedRoute.id,
-          lat: resolvedLat,
-          lng: resolvedLng,
-          geofenceRadiusMeters: Number(geofenceRadiusMeters) || 80,
-          fillPercent: Number(fillPercent) || 75,
           status: "pending",
         },
       });
+
+      const savedBox = existingBox
+        ? await prisma.garbageBox.update({
+            where: { id: existingBox.id },
+            data: {
+              routeId: matchedRoute.id,
+              lat: resolvedLat,
+              lng: resolvedLng,
+              geofenceRadiusMeters: Number(geofenceRadiusMeters) || 80,
+              fillPercent: Number(fillPercent) || 75,
+              lastUpdatedAt: new Date(),
+            },
+          })
+        : await prisma.garbageBox.create({
+            data: {
+              code: normalizedCode,
+              label: label.trim(),
+              district,
+              routeId: matchedRoute.id,
+              lat: resolvedLat,
+              lng: resolvedLng,
+              geofenceRadiusMeters: Number(geofenceRadiusMeters) || 80,
+              fillPercent: Number(fillPercent) || 75,
+              status: "pending",
+            },
+          });
+
       return NextResponse.json(
         {
           ok: true,
-          box: created,
+          box: savedBox,
           assignedLoaderName: assignedLoaderName || null,
           source: "neon-postgres",
         },
-        { status: 201 }
+        { status: existingBox ? 200 : 201 }
       );
     } catch (err) {
       console.error("Prisma POST /api/fleet/boxes fallback:", err);

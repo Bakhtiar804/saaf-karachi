@@ -47,17 +47,20 @@ export async function GET(req: NextRequest) {
       });
 
       if (dbTrucks.length > 0 || dbBoxes.length > 0) {
-        const trucks = dbTrucks.map((t) => ({
-          id: t.id,
-          plateNumber: t.plateNumber,
-          driverName: t.driverName,
-          district: t.district as KarachiDistrict,
-          routeId: t.routeId,
-          currentLat: t.currentLat,
-          currentLng: t.currentLng,
-          status: t.status as "active" | "idle" | "at_hub",
-          missedAlertsCount: t.missedAlertsCount,
-        }));
+        const trucks =
+          dbTrucks.length > 0
+            ? dbTrucks.map((t) => ({
+                id: t.id,
+                plateNumber: t.plateNumber,
+                driverName: t.driverName,
+                district: t.district as KarachiDistrict,
+                routeId: t.routeId,
+                currentLat: t.currentLat,
+                currentLng: t.currentLng,
+                status: t.status as "active" | "idle" | "at_hub",
+                missedAlertsCount: t.missedAlertsCount,
+              }))
+            : store.trucks;
 
         const boxes = dbBoxes.map((b) => ({
           id: b.id,
@@ -103,7 +106,7 @@ export async function GET(req: NextRequest) {
             route,
             alerts: truckAlerts,
             trucks,
-            source: "neon-postgres",
+            source: dbTrucks.length > 0 ? "neon-postgres" : "hybrid-neon-boxes",
           });
         }
 
