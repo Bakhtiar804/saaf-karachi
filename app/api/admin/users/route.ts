@@ -25,12 +25,26 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const roleParam = req.nextUrl.searchParams.get("role");
+  const districtParam = req.nextUrl.searchParams.get("district");
+
+  const whereClause: {
+    role?: { in: ("LOADER" | "DRIVER" | "MANAGER" | "CITIZEN" | "SUPER_ADMIN" | "ADMIN" | "VOLUNTEER" | "INVESTOR")[] };
+    district?: string;
+  } = {};
+
+  if (!isSuperAdmin) {
+    whereClause.role = { in: ["LOADER", "DRIVER"] };
+  } else if (roleParam === "LOADER") {
+    whereClause.role = { in: ["LOADER", "DRIVER"] };
+  }
+
+  if (districtParam && districtParam !== "ALL" && districtParam !== "All") {
+    whereClause.district = districtParam;
+  }
+
   const users = await prisma.user.findMany({
-    where: isSuperAdmin
-      ? undefined
-      : {
-          role: { in: ["LOADER", "DRIVER"] },
-        },
+    where: Object.keys(whereClause).length > 0 ? whereClause : undefined,
     orderBy: { createdAt: "desc" },
     select: {
       id: true,

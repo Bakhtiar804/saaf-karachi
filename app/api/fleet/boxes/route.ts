@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { KarachiDistrict } from "@/lib/types";
+import { KarachiDistrict, PileReport } from "@/lib/types";
 import { getFleetStore } from "../store";
+
+declare global {
+  var __saafKarachiPiles: PileReport[] | undefined;
+}
 
 const MANAGER_ROLES = new Set(["SUPER_ADMIN", "ADMIN", "MANAGER"]);
 
@@ -29,6 +33,9 @@ export async function POST(req: NextRequest) {
     lng,
     geofenceRadiusMeters = 80,
     fillPercent = 75,
+    pileId,
+    assignedLoaderId,
+    assignedLoaderName,
   } = body as {
     code?: string;
     label: string;
@@ -38,6 +45,9 @@ export async function POST(req: NextRequest) {
     lng?: number;
     geofenceRadiusMeters?: number;
     fillPercent?: number;
+    pileId?: string;
+    assignedLoaderId?: string;
+    assignedLoaderName?: string;
   };
 
   if (!label || !district) {
@@ -63,6 +73,20 @@ export async function POST(req: NextRequest) {
 
   if (prisma) {
     try {
+      // If assigned from a citizen report, update the pile status & assigned loader in DB
+      if (pileId && assignedLoaderName) {
+        await prisma.pileReport
+          .update({
+            where: { id: pileId },
+            data: {
+              status: "claimed",
+              claimedById: assignedLoaderId || null,
+              claimedName: assignedLoaderName,
+            },
+          })
+          .catch((e) => console.error("Pile assign update skipped:", e));
+      }
+
       const created = await prisma.garbageBox.create({
         data: {
           code: normalizedCode,
@@ -77,11 +101,28 @@ export async function POST(req: NextRequest) {
         },
       });
       return NextResponse.json(
-        { ok: true, box: created, source: "neon-postgres" },
+        {
+          ok: true,
+          box: created,
+          assignedLoaderName: assignedLoaderName || null,
+          source: "neon-postgres",
+        },
         { status: 201 }
       );
     } catch (err) {
       console.error("Prisma POST /api/fleet/boxes fallback:", err);
+    }
+  }
+
+  // Fallback in-memory sync for citizen pile assignment
+  if (pileId && assignedLoaderName && globalThis.__saafKarachiPiles) {
+    const idx = globalThis.__saafKarachiPiles.findIndex((p) => p.id === pileId);
+    if (idx !== -1) {
+      globalThis.__saafKarachiPiles[idx] = {
+        ...globalThis.__saafKarachiPiles[idx],
+        status: "claimed",
+        claimedBy: assignedLoaderName,
+      };
     }
   }
 

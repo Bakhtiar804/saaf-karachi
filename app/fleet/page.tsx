@@ -34,6 +34,21 @@ export default function FleetCommandPage() {
   const [dispatchNotice, setDispatchNotice] = useState<string>("");
   const [loading, setLoading] = useState(true);
 
+  // Assign District Loader Modal State
+  interface LoaderOption {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    district: string;
+  }
+  const [assignPile, setAssignPile] = useState<PileReport | null>(null);
+  const [allLoaders, setAllLoaders] = useState<LoaderOption[]>([]);
+  const [loadingLoaders, setLoadingLoaders] = useState(false);
+  const [selectedLoaderId, setSelectedLoaderId] = useState<string>("");
+  const [showAllDistrictLoaders, setShowAllDistrictLoaders] = useState(false);
+  const [assignError, setAssignError] = useState<string>("");
+
   // Pin New Box Modal / Inline Form State
   const [showAddBox, setShowAddBox] = useState(false);
   const [newLabel, setNewLabel] = useState("");
@@ -135,28 +150,72 @@ export default function FleetCommandPage() {
     );
   }
 
-  async function handleDispatchPileAsBox(pile: PileReport) {
-    setDispatchingPileId(pile.id);
-    setDispatchNotice("");
+  async function openAssignModal(pile: PileReport) {
+    setAssignPile(pile);
+    setSelectedLoaderId("");
+    setShowAllDistrictLoaders(false);
+    setAssignError("");
+    setLoadingLoaders(true);
     try {
-      const code = `PIL-${pile.district.slice(0, 1).toUpperCase()}-${String(Date.now()).slice(-3)}`;
+      const res = await fetch("/api/admin/users?role=LOADER");
+      if (res.ok) {
+        const data = await res.json();
+        const loaders: LoaderOption[] = data.users || [];
+        setAllLoaders(loaders);
+        const districtMatch = loaders.find((l) => l.district === pile.district);
+        if (districtMatch) {
+          setSelectedLoaderId(districtMatch.id);
+        }
+      } else {
+        setAssignError("Could not load loaders list.");
+      }
+    } catch {
+      setAssignError("Network error while fetching loaders.");
+    } finally {
+      setLoadingLoaders(false);
+    }
+  }
+
+  async function handleConfirmAssignLoader(e: React.FormEvent) {
+    e.preventDefault();
+    if (!assignPile) return;
+    const loader = allLoaders.find((l) => l.id === selectedLoaderId);
+    if (!loader) {
+      setAssignError("Please select a loader to assign.");
+      return;
+    }
+
+    setDispatchingPileId(assignPile.id);
+    setDispatchNotice("");
+    setAssignError("");
+    try {
       const res = await fetch("/api/fleet/boxes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          code,
-          label: pile.title,
-          district: pile.district,
-          lat: pile.lat,
-          lng: pile.lng,
+          label: assignPile.title,
+          district: assignPile.district,
+          lat: assignPile.lat,
+          lng: assignPile.lng,
           geofenceRadiusMeters: 80,
           fillPercent: 90,
+          pileId: assignPile.id,
+          assignedLoaderId: loader.id,
+          assignedLoaderName: loader.name,
         }),
       });
+      const data = await res.json();
       if (res.ok) {
-        setDispatchNotice(`Assigned "${pile.title}" to District ${pile.district} truck route (${code}).`);
+        setDispatchNotice(
+          `Assigned "${assignPile.title}" (District ${assignPile.district}) to Loader ${loader.name} (${loader.district}).`
+        );
+        setAssignPile(null);
         await fetchFleetData();
+      } else {
+        setAssignError(data?.error || "Failed to assign loader.");
       }
+    } catch {
+      setAssignError("Network error while assigning loader.");
     } finally {
       setDispatchingPileId(null);
     }
@@ -390,11 +449,24 @@ export default function FleetCommandPage() {
               className="text-xs"
               style={{ color: "var(--sk-text-secondary)" }}
             >
-              Live garbage reports from citizens. Assign any report directly to
-              a district truck&apos;s pickup route.
+              Live garbage reports from citizens. Pick a loader from that
+              district and assign the pickup stop.
             </p>
           </div>
         </div>
+
+        {dispatchNotice && (
+          <div
+            className="mt-3 rounded-xl px-4 py-2.5 text-xs font-semibold"
+            style={{
+              background: "var(--sk-success-bg)",
+              color: "var(--sk-success)",
+              border: "1px solid var(--sk-border-hover)",
+            }}
+          >
+            {dispatchNotice}
+          </div>
+        )}
 
         {openPiles.length === 0 ? (
           <p
@@ -423,7 +495,7 @@ export default function FleetCommandPage() {
                           : "sk-badge--warning"
                       }`}
                     >
-                      {pile.status}
+                      {pile.status === "claimed" ? "Assigned" : pile.status}
                     </span>
                     <span
                       className="text-xs font-medium"
@@ -443,24 +515,226 @@ export default function FleetCommandPage() {
                     style={{ color: "var(--sk-text-secondary)" }}
                   >
                     GPS: {pile.lat.toFixed(4)}, {pile.lng.toFixed(4)}
+                    {pile.claimedBy ? ` • Loader: ${pile.claimedBy}` : ""}
                   </p>
                 </div>
 
                 <button
                   type="button"
                   disabled={dispatchingPileId === pile.id}
-                  onClick={() => handleDispatchPileAsBox(pile)}
+                  onClick={() => openAssignModal(pile)}
                   className="sk-btn sk-btn--primary shrink-0 whitespace-nowrap text-xs"
                 >
                   {dispatchingPileId === pile.id
                     ? "Assigning..."
-                    : "Assign to Truck Route"}
+                    : pile.status === "claimed"
+                      ? "Reassign Loader"
+                      : "Assign Loader"}
                 </button>
               </div>
             ))}
           </div>
         )}
       </section>
+
+      {/* Assign District Loader Modal */}
+      {assignPile && (() => {
+        const districtLoaders = allLoaders.filter(
+          (l) => l.district === assignPile.district
+        );
+        const visibleLoaders = showAllDistrictLoaders
+          ? allLoaders
+          : districtLoaders;
+
+        return (
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Assign district loader"
+          >
+            <form
+              onSubmit={handleConfirmAssignLoader}
+              className="sk-card w-full max-w-md space-y-4 p-6"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="sk-badge sk-badge--new">
+                    District {assignPile.district}
+                  </span>
+                  <h3
+                    className="mt-2 text-lg font-bold"
+                    style={{ color: "var(--sk-forest)" }}
+                  >
+                    Assign Loader to Report
+                  </h3>
+                  <p
+                    className="mt-0.5 text-xs"
+                    style={{ color: "var(--sk-text-secondary)" }}
+                  >
+                    {assignPile.title} • GPS {assignPile.lat.toFixed(4)},{" "}
+                    {assignPile.lng.toFixed(4)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAssignPile(null)}
+                  className="rounded-lg px-2 py-1 text-sm font-bold text-zinc-500 hover:bg-zinc-100"
+                  aria-label="Close"
+                >
+                  ×
+                </button>
+              </div>
+
+              {loadingLoaders ? (
+                <p
+                  className="py-4 text-center text-sm"
+                  style={{ color: "var(--sk-text-secondary)" }}
+                >
+                  Fetching loaders in District {assignPile.district}...
+                </p>
+              ) : visibleLoaders.length === 0 ? (
+                <div
+                  className="space-y-2 rounded-xl p-4 text-xs"
+                  style={{
+                    background: "var(--sk-warning-bg)",
+                    color: "var(--sk-warning)",
+                  }}
+                >
+                  <p className="font-bold">
+                    No loader account found in District {assignPile.district}.
+                  </p>
+                  <p className="text-[var(--sk-text)]">
+                    Create a Loader for District {assignPile.district} in Team
+                    management, or choose a loader from another district.
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Link
+                      href="/team"
+                      className="sk-btn sk-btn--primary min-h-8 px-3 py-1 text-xs"
+                    >
+                      + Create Loader in Team
+                    </Link>
+                    {allLoaders.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllDistrictLoaders(true)}
+                        className="sk-btn sk-btn--outline min-h-8 px-3 py-1 text-xs"
+                      >
+                        Show All Loaders ({allLoaders.length})
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold">
+                      {showAllDistrictLoaders
+                        ? "All Available Loaders"
+                        : `Loaders in District ${assignPile.district}`}
+                    </span>
+                    {allLoaders.length > districtLoaders.length && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowAllDistrictLoaders((prev) => !prev)
+                        }
+                        className="text-xs font-semibold underline"
+                        style={{ color: "var(--sk-primary)" }}
+                      >
+                        {showAllDistrictLoaders
+                          ? `Only ${assignPile.district}`
+                          : `Show all (${allLoaders.length})`}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-56 space-y-2 overflow-y-auto">
+                    {visibleLoaders.map((loader) => {
+                      const active = selectedLoaderId === loader.id;
+                      return (
+                        <label
+                          key={loader.id}
+                          className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition"
+                          style={{
+                            borderColor: active
+                              ? "var(--sk-primary)"
+                              : "var(--sk-border)",
+                            background: active
+                              ? "var(--sk-mint-light)"
+                              : "var(--sk-surface)",
+                          }}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <input
+                              type="radio"
+                              name="assignedLoader"
+                              value={loader.id}
+                              checked={active}
+                              onChange={() => setSelectedLoaderId(loader.id)}
+                              className="accent-[var(--sk-primary)]"
+                            />
+                            <div>
+                              <span className="block text-sm font-semibold">
+                                {loader.name}
+                              </span>
+                              <span
+                                className="block text-xs"
+                                style={{ color: "var(--sk-text-secondary)" }}
+                              >
+                                {loader.email}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="sk-badge sk-badge--new text-[10px]">
+                            {loader.district}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {assignError && (
+                <p
+                  className="rounded-lg p-2.5 text-xs font-medium"
+                  style={{
+                    background: "var(--sk-danger-bg)",
+                    color: "var(--sk-danger)",
+                  }}
+                >
+                  {assignError}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAssignPile(null)}
+                  className="sk-btn sk-btn--outline text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    !selectedLoaderId ||
+                    dispatchingPileId === assignPile.id ||
+                    loadingLoaders
+                  }
+                  className="sk-btn sk-btn--primary text-xs"
+                >
+                  {dispatchingPileId === assignPile.id
+                    ? "Assigning..."
+                    : "Confirm & Assign Loader"}
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
 
       {/* KPI Summary Row */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -581,19 +855,6 @@ export default function FleetCommandPage() {
         selectedBoxId={selectedBox?.id}
         onSelectBox={(box) => setSelectedBox(box)}
       />
-
-      {dispatchNotice && (
-        <div
-          className="sk-card p-3.5 text-sm font-medium"
-          style={{
-            background: "var(--sk-success-bg)",
-            color: "var(--sk-success)",
-            borderColor: "var(--sk-success)",
-          }}
-        >
-          {dispatchNotice}
-        </div>
-      )}
 
       {selectedBox && (
         <div className="sk-card flex flex-wrap items-center justify-between gap-3 p-4">
