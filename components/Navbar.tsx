@@ -142,7 +142,7 @@ export default function Navbar() {
         <div className="flex items-center gap-2">
           {isLoggedIn ? (
             <div className="hidden items-center gap-2 sm:flex">
-              {pathname !== dashboardHref && (
+              {pathname === "/" && (
                 <Link
                   href={dashboardHref}
                   className="sk-btn sk-btn--primary min-h-9 px-3 py-1 text-xs"
